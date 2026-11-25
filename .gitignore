@@ -1,0 +1,12 @@
+.env
+*.tfstate
+*.tfstate.*
+.terraform/
+terraform/terraform.tfvars
+terraform/tfplan
+scripts/logs/
+logs/
+.DS_Store
+__pycache__/
+node_modules/
+apps/coolfix-web/static/otel.js

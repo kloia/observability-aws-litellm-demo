@@ -1,0 +1,141 @@
+# AWS-only pipeline: traces to X-Ray (OTLP), metrics to Amazon Managed Prometheus. No Instana.
+# Needs CloudWatch Transaction Search (scripts/enable-transaction-search.sh): X-Ray's OTLP endpoint
+# rejects traces otherwise.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  # upsert: the collector's value wins, so every signal carries one environment name.
+  resource:
+    attributes:
+      - key: environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      - key: deployment.environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      - key: deployment.region
+        value: ${env:DEPLOY_REGION}
+        action: upsert
+      - key: service.name
+        value: unknown-llm-client
+        action: insert
+
+  # Per-request `trace_id` labels from LiteLLM would create one series per request; keep the
+  # low-cardinality labels only.
+  metricstransform/aggregate:
+    transforms:
+      - include: ^gen_ai\..*
+        match_type: regexp
+        action: update
+        operations:
+          - action: aggregate_labels
+            label_set: [gen_ai.request.model, gen_ai.token.type, gen_ai.operation.name, gen_ai.system]
+            aggregation_type: sum
+
+  filter/gen_ai_only:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'not IsMatch(name, "^gen_ai\\.")'
+
+  # Names LiteLLM's spans after the calling app and its model group; these rules only fire for LiteLLM
+  # spans. The caller-span rules cover clients that send no traceparent (see litellm/app_identity.py).
+  transform/genai_spans:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil and attributes["gen_ai.system"] != nil
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.response.model"] == nil and attributes["gen_ai.request.model"] != nil
+          - set(kind, SPAN_KIND_CLIENT) where name == "litellm_request"
+          - set(name, Concat([attributes["metadata.user_api_key_end_user_id"], attributes["litellm.model_group"]], " ")) where name == "litellm_request" and attributes["metadata.user_api_key_end_user_id"] != nil and attributes["metadata.user_api_key_end_user_id"] != "" and attributes["litellm.model_group"] != nil
+          - set(name, Concat([attributes["gen_ai.operation.name"], attributes["gen_ai.response.model"]], " ")) where name == "litellm_request" and attributes["gen_ai.operation.name"] != nil and attributes["gen_ai.response.model"] != nil
+          - set(parent_span_id.string, attributes["litellm.parent_span_id"]) where name == "Received Proxy Server Request" and attributes["litellm.parent_span_id"] != nil
+          - set(parent_span_id, SpanID(0x0000000000000000)) where attributes["litellm.caller_service"] != nil
+          - set(name, Concat([attributes["litellm.app_name"], attributes["litellm.model_group"]], " ")) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil and attributes["litellm.model_group"] != nil
+          - set(name, attributes["litellm.app_name"]) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil
+
+  groupbyattrs/app:
+    keys: [litellm.caller_service]
+
+  transform/app_service:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - set(attributes["service.name"], attributes["litellm.caller_service"]) where attributes["litellm.caller_service"] != nil and attributes["litellm.caller_service"] != ""
+
+  batch: {}
+
+connectors:
+  # Request, error and duration metrics per service and span, derived from the traces. LiteLLM's own
+  # metrics carry no app label, so per-app panels come from here. Dimensions stay few on purpose:
+  # span names are bounded (routes, SQL verbs, tool names, button names), never ids or text.
+  spanmetrics:
+    histogram:
+      explicit:
+        buckets: [50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s]
+    dimensions:
+      - name: gen_ai.request.model
+      - name: db.system
+      - name: ui.element
+    metrics_flush_interval: 60s
+
+extensions:
+  # Signs the remote-write and OTLP calls with the instance role (IMDS); no keys in the config.
+  sigv4auth/aps:
+    region: ${env:DEPLOY_REGION}
+    service: aps
+  sigv4auth/xray:
+    region: ${env:DEPLOY_REGION}
+    service: xray
+
+exporters:
+  otlphttp/xray:
+    traces_endpoint: https://xray.${env:DEPLOY_REGION}.amazonaws.com/v1/traces
+    auth:
+      authenticator: sigv4auth/xray
+
+  # Histograms stay histograms (_bucket/_sum/_count) so Grafana can draw percentiles.
+  prometheusremotewrite/amp:
+    endpoint: ${env:AMP_REMOTE_WRITE_URL}
+    auth:
+      authenticator: sigv4auth/aps
+    resource_to_telemetry_conversion:
+      enabled: false
+    target_info:
+      enabled: false
+    external_labels:
+      environment: ${env:DEPLOY_ENV}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+
+service:
+  extensions: [sigv4auth/aps, sigv4auth/xray]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, transform/genai_spans, groupbyattrs/app, transform/app_service, batch]
+      exporters: [otlphttp/xray, spanmetrics]
+    metrics/spans:
+      receivers: [spanmetrics]
+      processors: [memory_limiter, batch]
+      exporters: [prometheusremotewrite/amp]
+    metrics/genai:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, filter/gen_ai_only, metricstransform/aggregate, batch]
+      exporters: [prometheusremotewrite/amp]

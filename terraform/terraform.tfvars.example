@@ -1,0 +1,5 @@
+owner       = "<your-name>"
+cost_center = "<cost-center>"
+vpc_id      = "vpc-xxxxxxxx"
+subnet_id   = "subnet-xxxxxxxx"
+grafana_admin_user_id = "<identity-center-user-id>"   # aws identitystore list-users

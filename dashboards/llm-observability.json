@@ -1,0 +1,760 @@
+{
+  "accessRules": [
+    {
+      "accessType": "READ_WRITE",
+      "relationType": "GLOBAL",
+      "relatedId": ""
+    }
+  ],
+  "title": "LLM Observability (LiteLLM proxy)",
+  "rbacTags": [],
+  "widgets": [
+    {
+      "width": 12,
+      "x": 0,
+      "y": 0,
+      "height": 6,
+      "id": "guide",
+      "title": "Guide",
+      "type": "markdown",
+      "config": "## LLM traffic through LiteLLM\n- Row 1: calls, error rate, mean latency (ms), erroneous calls of `litellm-proxy`.\n- Row 2: calls and latency per model (`otel.gen_ai.request.model`).\n- Row 3: calls per sample app. LiteLLM is left out on purpose: it receives many more calls (including load tests) and would hide the apps.\n- Token and cost totals need the OpenTelemetry metrics (`gen_ai.client.token.usage`, `gen_ai.usage.cost`); add them once the metric id is confirmed."
+    },
+    {
+      "width": 3,
+      "x": 0,
+      "y": 6,
+      "height": 5,
+      "id": "calls",
+      "title": "Calls",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "includeSynthetic": false,
+          "includeInternal": false,
+          "metric": "calls",
+          "timeShift": 0,
+          "tagFilterExpression": {
+            "type": "TAG_FILTER",
+            "name": "service.name",
+            "stringValue": "litellm-proxy",
+            "value": "litellm-proxy",
+            "operator": "EQUALS",
+            "entity": "DESTINATION"
+          },
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "aggregation": "SUM",
+          "source": "APPLICATION"
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 3,
+      "y": 6,
+      "height": 5,
+      "id": "errors",
+      "title": "Error rate",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "percentage.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "includeSynthetic": false,
+          "includeInternal": false,
+          "metric": "errors",
+          "timeShift": 0,
+          "tagFilterExpression": {
+            "type": "TAG_FILTER",
+            "name": "service.name",
+            "stringValue": "litellm-proxy",
+            "value": "litellm-proxy",
+            "operator": "EQUALS",
+            "entity": "DESTINATION"
+          },
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "aggregation": "MEAN",
+          "source": "APPLICATION"
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 6,
+      "y": 6,
+      "height": 5,
+      "id": "latency",
+      "title": "Mean latency (ms)",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "includeSynthetic": false,
+          "includeInternal": false,
+          "metric": "latency",
+          "timeShift": 0,
+          "tagFilterExpression": {
+            "type": "TAG_FILTER",
+            "name": "service.name",
+            "stringValue": "litellm-proxy",
+            "value": "litellm-proxy",
+            "operator": "EQUALS",
+            "entity": "DESTINATION"
+          },
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "aggregation": "MEAN",
+          "source": "APPLICATION"
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 9,
+      "y": 6,
+      "height": 5,
+      "id": "erroneous",
+      "title": "Erroneous calls",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "includeSynthetic": false,
+          "includeInternal": false,
+          "metric": "erroneousCalls",
+          "timeShift": 0,
+          "tagFilterExpression": {
+            "type": "TAG_FILTER",
+            "name": "service.name",
+            "stringValue": "litellm-proxy",
+            "value": "litellm-proxy",
+            "operator": "EQUALS",
+            "entity": "DESTINATION"
+          },
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "aggregation": "SUM",
+          "source": "APPLICATION"
+        }
+      }
+    },
+    {
+      "width": 6,
+      "x": 0,
+      "y": 11,
+      "height": 13,
+      "id": "calls_by_model",
+      "title": "Calls by model",
+      "type": "chart",
+      "config": {
+        "shareMaxAxisDomain": false,
+        "y1": {
+          "formatter": "number.detailed",
+          "renderer": "bar",
+          "formatterSelected": true,
+          "metrics": [
+            {
+              "aggregation": "SUM",
+              "metric": "calls",
+              "source": "APPLICATION",
+              "includeInternal": true,
+              "includeSynthetic": false,
+              "label": "",
+              "metricLabel": "",
+              "color": "",
+              "timeShift": 0,
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "tagFilterExpression": {
+                "type": "EXPRESSION",
+                "logicalOperator": "AND",
+                "elements": [
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "service.name",
+                    "operator": "EQUALS",
+                    "entity": "SOURCE",
+                    "value": "litellm-proxy",
+                    "stringValue": "litellm-proxy"
+                  },
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "technology",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION",
+                    "value": "genai",
+                    "stringValue": "genai"
+                  }
+                ]
+              },
+              "grouping": [
+                {
+                  "maxResults": 10,
+                  "by": {
+                    "groupbyTag": "otel.gen_ai.request.model",
+                    "groupbyTagEntity": "NOT_APPLICABLE",
+                    "groupbyTagSecondLevelKey": ""
+                  },
+                  "includeOthers": false,
+                  "direction": "DESC"
+                }
+              ]
+            }
+          ]
+        },
+        "y2": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "metrics": []
+        },
+        "type": "TIME_SERIES"
+      }
+    },
+    {
+      "width": 6,
+      "x": 6,
+      "y": 11,
+      "height": 13,
+      "id": "latency_by_model",
+      "title": "Latency by model (ms)",
+      "type": "chart",
+      "config": {
+        "shareMaxAxisDomain": false,
+        "y1": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "formatterSelected": true,
+          "metrics": [
+            {
+              "aggregation": "MEAN",
+              "metric": "latency",
+              "source": "APPLICATION",
+              "includeInternal": true,
+              "includeSynthetic": false,
+              "label": "",
+              "metricLabel": "",
+              "color": "",
+              "timeShift": 0,
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "tagFilterExpression": {
+                "type": "EXPRESSION",
+                "logicalOperator": "AND",
+                "elements": [
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "service.name",
+                    "operator": "EQUALS",
+                    "entity": "SOURCE",
+                    "value": "litellm-proxy",
+                    "stringValue": "litellm-proxy"
+                  },
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "technology",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION",
+                    "value": "genai",
+                    "stringValue": "genai"
+                  }
+                ]
+              },
+              "grouping": [
+                {
+                  "maxResults": 10,
+                  "by": {
+                    "groupbyTag": "otel.gen_ai.request.model",
+                    "groupbyTagEntity": "NOT_APPLICABLE",
+                    "groupbyTagSecondLevelKey": ""
+                  },
+                  "includeOthers": false,
+                  "direction": "DESC"
+                }
+              ]
+            }
+          ]
+        },
+        "y2": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "metrics": []
+        },
+        "type": "TIME_SERIES"
+      }
+    },
+    {
+      "width": 12,
+      "x": 0,
+      "y": 24,
+      "height": 13,
+      "id": "calls_by_app",
+      "title": "Calls by sample app",
+      "type": "chart",
+      "config": {
+        "shareMaxAxisDomain": false,
+        "y1": {
+          "formatter": "number.detailed",
+          "renderer": "bar",
+          "formatterSelected": true,
+          "metrics": [
+            {
+              "aggregation": "SUM",
+              "metric": "calls",
+              "source": "APPLICATION",
+              "includeInternal": false,
+              "includeSynthetic": false,
+              "label": "",
+              "metricLabel": "",
+              "color": "",
+              "timeShift": 0,
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "tagFilterExpression": {
+                "type": "EXPRESSION",
+                "logicalOperator": "OR",
+                "elements": [
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "service.name",
+                    "stringValue": "sample-summarizer",
+                    "value": "sample-summarizer",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION"
+                  },
+                  {
+                    "type": "TAG_FILTER",
+                    "name": "service.name",
+                    "stringValue": "sample-tool-agent",
+                    "value": "sample-tool-agent",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION"
+                  }
+                ]
+              },
+              "grouping": [
+                {
+                  "maxResults": 10,
+                  "by": {
+                    "groupbyTag": "service.name",
+                    "groupbyTagEntity": "DESTINATION",
+                    "groupbyTagSecondLevelKey": ""
+                  },
+                  "includeOthers": false,
+                  "direction": "DESC"
+                }
+              ]
+            }
+          ]
+        },
+        "y2": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "metrics": []
+        },
+        "type": "TIME_SERIES"
+      }
+    },
+    {
+      "width": 12,
+      "x": 0,
+      "y": 37,
+      "height": 5,
+      "id": "tok_guide",
+      "title": "Token economics",
+      "type": "markdown",
+      "config": "## Token economics\n- Source: LiteLLM's Prometheus endpoint, scraped by the Instana agent every 30 s (`litellm_input_tokens_metric_total`, `litellm_output_tokens_metric_total`, `litellm_total_tokens_metric_total`, `litellm_proxy_total_requests_metric_total`).\n- Input and output tokens use the OpenTelemetry metrics from the collector."
+    },
+    {
+      "width": 3,
+      "x": 0,
+      "y": 42,
+      "height": 5,
+      "id": "tok_total",
+      "title": "Total tokens (window)",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "aggregation": "INCREASE",
+          "crossSeriesAggregation": "SUM",
+          "lastValue": false,
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "source": "INFRASTRUCTURE_METRICS",
+          "type": "prometheus",
+          "metricPath": [
+            "Others",
+            "Regex"
+          ],
+          "formatter": "number.detailed",
+          "unit": "number",
+          "regex": true,
+          "metric": "metrics\\.counters\\.litellm_total_tokens_metric_total.*",
+          "timeShift": 0,
+          "allowedCrossSeriesAggregations": [],
+          "tagFilterExpression": {
+            "logicalOperator": "AND",
+            "elements": [],
+            "type": "EXPRESSION"
+          }
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 3,
+      "y": 42,
+      "height": 5,
+      "id": "tok_input",
+      "title": "Input tokens",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.compact",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "aggregation": "SUM",
+          "crossSeriesAggregation": "SUM",
+          "lastValue": false,
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "source": "INFRASTRUCTURE_METRICS",
+          "type": "openTelemetry",
+          "formatter": "number.detailed",
+          "unit": "number",
+          "metric": "metrics\\.sums_delta\\.litellm\\.integrations\\.opentelemetry/gen_ai\\.client\\.token\\.usage_sum.*",
+          "timeShift": 0,
+          "allowedCrossSeriesAggregations": [],
+          "tagFilterExpression": {
+            "type": "EXPRESSION",
+            "logicalOperator": "AND",
+            "elements": [
+              {
+                "name": "metric.tag.gen_ai.token.type",
+                "type": "TAG_FILTER",
+                "value": "input",
+                "entity": "NOT_APPLICABLE",
+                "operator": "EQUALS"
+              }
+            ]
+          },
+          "regex": true,
+          "metricPath": [
+            "Others",
+            "Regex"
+          ],
+          "metricLabel": ""
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 6,
+      "y": 42,
+      "height": 5,
+      "id": "tok_output",
+      "title": "Output tokens",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.compact",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "aggregation": "SUM",
+          "crossSeriesAggregation": "SUM",
+          "lastValue": false,
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "source": "INFRASTRUCTURE_METRICS",
+          "type": "openTelemetry",
+          "formatter": "number.detailed",
+          "unit": "number",
+          "metric": "metrics\\.sums_delta\\.litellm\\.integrations\\.opentelemetry/gen_ai\\.client\\.token\\.usage_sum.*",
+          "timeShift": 0,
+          "allowedCrossSeriesAggregations": [],
+          "tagFilterExpression": {
+            "type": "EXPRESSION",
+            "logicalOperator": "AND",
+            "elements": [
+              {
+                "name": "metric.tag.gen_ai.token.type",
+                "type": "TAG_FILTER",
+                "value": "output",
+                "entity": "NOT_APPLICABLE",
+                "operator": "EQUALS"
+              }
+            ]
+          },
+          "regex": true,
+          "metricPath": [
+            "Others",
+            "Regex"
+          ],
+          "metricLabel": ""
+        }
+      }
+    },
+    {
+      "width": 3,
+      "x": 9,
+      "y": 42,
+      "height": 5,
+      "id": "tok_requests",
+      "title": "LLM requests (window)",
+      "type": "bigNumber",
+      "config": {
+        "formatter": "number.detailed",
+        "comparisonDecreaseColor": "greenish",
+        "comparisonIncreaseColor": "redish",
+        "formatterSelected": true,
+        "metricConfiguration": {
+          "aggregation": "INCREASE",
+          "crossSeriesAggregation": "SUM",
+          "lastValue": false,
+          "threshold": {
+            "critical": "",
+            "warning": "",
+            "thresholdEnabled": false,
+            "operator": ">="
+          },
+          "source": "INFRASTRUCTURE_METRICS",
+          "type": "prometheus",
+          "metricPath": [
+            "Others",
+            "Regex"
+          ],
+          "formatter": "number.detailed",
+          "unit": "number",
+          "regex": true,
+          "metric": "metrics\\.counters\\.litellm_proxy_total_requests_metric_total.*",
+          "timeShift": 0,
+          "allowedCrossSeriesAggregations": [],
+          "tagFilterExpression": {
+            "logicalOperator": "AND",
+            "elements": [],
+            "type": "EXPRESSION"
+          }
+        }
+      }
+    },
+    {
+      "width": 6,
+      "x": 0,
+      "y": 47,
+      "height": 13,
+      "id": "tok_by_model",
+      "title": "Tokens by model",
+      "type": "chart",
+      "config": {
+        "shareMaxAxisDomain": false,
+        "y1": {
+          "formatter": "number.detailed",
+          "renderer": "bar",
+          "formatterSelected": true,
+          "metrics": [
+            {
+              "aggregation": "INCREASE",
+              "crossSeriesAggregation": "SUM",
+              "lastValue": false,
+              "color": "",
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "label": "",
+              "metricLabel": "",
+              "source": "INFRASTRUCTURE_METRICS",
+              "type": "prometheus",
+              "metricPath": [
+                "Others",
+                "Regex"
+              ],
+              "formatter": "number.detailed",
+              "unit": "number",
+              "regex": true,
+              "metric": "metrics\\.counters\\.litellm_total_tokens_metric_total.*",
+              "timeShift": 0,
+              "allowedCrossSeriesAggregations": [],
+              "grouping": [
+                {
+                  "maxResults": 10,
+                  "by": {
+                    "groupbyTag": "metric.tag.model",
+                    "groupbyTagEntity": "NOT_APPLICABLE",
+                    "groupbyTagSecondLevelKey": ""
+                  },
+                  "includeOthers": false,
+                  "direction": "DESC"
+                }
+              ],
+              "tagFilterExpression": {
+                "logicalOperator": "AND",
+                "elements": [],
+                "type": "EXPRESSION"
+              }
+            }
+          ]
+        },
+        "y2": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "metrics": []
+        },
+        "type": "TIME_SERIES"
+      }
+    },
+    {
+      "width": 6,
+      "x": 6,
+      "y": 47,
+      "height": 13,
+      "id": "tok_by_type",
+      "title": "Tokens by type (input vs output)",
+      "type": "chart",
+      "config": {
+        "shareMaxAxisDomain": false,
+        "y1": {
+          "formatter": "number.detailed",
+          "renderer": "bar",
+          "formatterSelected": true,
+          "metrics": [
+            {
+              "aggregation": "INCREASE",
+              "crossSeriesAggregation": "SUM",
+              "lastValue": false,
+              "color": "",
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "label": "input",
+              "metricLabel": "input",
+              "source": "INFRASTRUCTURE_METRICS",
+              "type": "prometheus",
+              "metricPath": [
+                "Others",
+                "Regex"
+              ],
+              "formatter": "number.detailed",
+              "unit": "number",
+              "regex": true,
+              "metric": "metrics\\.counters\\.litellm_input_tokens_metric_total.*",
+              "timeShift": 0,
+              "allowedCrossSeriesAggregations": [],
+              "tagFilterExpression": {
+                "logicalOperator": "AND",
+                "elements": [],
+                "type": "EXPRESSION"
+              }
+            },
+            {
+              "aggregation": "INCREASE",
+              "crossSeriesAggregation": "SUM",
+              "lastValue": false,
+              "color": "",
+              "compareToTimeShifted": false,
+              "threshold": {
+                "critical": "",
+                "warning": "",
+                "thresholdEnabled": false,
+                "operator": ">="
+              },
+              "label": "output",
+              "metricLabel": "output",
+              "source": "INFRASTRUCTURE_METRICS",
+              "type": "prometheus",
+              "metricPath": [
+                "Others",
+                "Regex"
+              ],
+              "formatter": "number.detailed",
+              "unit": "number",
+              "regex": true,
+              "metric": "metrics\\.counters\\.litellm_output_tokens_metric_total.*",
+              "timeShift": 0,
+              "allowedCrossSeriesAggregations": [],
+              "tagFilterExpression": {
+                "logicalOperator": "AND",
+                "elements": [],
+                "type": "EXPRESSION"
+              }
+            }
+          ]
+        },
+        "y2": {
+          "formatter": "number.detailed",
+          "renderer": "line",
+          "metrics": []
+        },
+        "type": "TIME_SERIES"
+      }
+    }
+  ]
+}

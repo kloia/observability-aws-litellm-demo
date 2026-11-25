@@ -1,0 +1,230 @@
+# Instana variant: traces, logs and Gen AI metrics go to Instana, plus the Grafana (AMP) metrics pipeline.
+# The default config is otel-collector-aws.yaml; pick this one with COLLECTOR_CONFIG.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  # upsert: the collector's value wins, so every signal carries one environment name.
+  # insert: an app that sets its own service.name keeps it.
+  resource:
+    attributes:
+      - key: environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      # LiteLLM stamps deployment.environment=production on everything by default; without
+      # this line a demo run is tagged both `demo` and `production`.
+      - key: deployment.environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      - key: deployment.region
+        value: ${env:DEPLOY_REGION}
+        action: upsert
+      - key: service.name
+        value: unknown-llm-client
+        action: insert
+
+  # LiteLLM tags every metric datapoint with `metadata.*` attributes, among them a per-request
+  # `trace_id`, so each request creates a new series (ids over 1 KB, hundreds of series).
+  # Instana's metric picker listed none of them. Keep only the low-cardinality labels and merge
+  # the rest, leaving one series per model and token type.
+  metricstransform/aggregate:
+    transforms:
+      - include: ^gen_ai\..*
+        match_type: regexp
+        action: update
+        operations:
+          - action: aggregate_labels
+            label_set: [gen_ai.request.model, gen_ai.token.type, gen_ai.operation.name, gen_ai.system]
+            aggregation_type: sum
+
+  # The Instana agent shows OpenTelemetry Gauge and Sum metrics but did not list LiteLLM's
+  # histograms. Each histogram's running total becomes a Sum, then the histograms are dropped.
+  transform/histogram_to_sum:
+    error_mode: ignore
+    metric_statements:
+      - context: metric
+        statements:
+          - extract_sum_metric(true) where name == "gen_ai.client.token.usage"
+          - extract_sum_metric(true) where name == "gen_ai.usage.cost"
+          - extract_sum_metric(true) where name == "gen_ai.client.operation.duration"
+          - extract_count_metric(true) where name == "gen_ai.client.operation.duration"
+
+  filter/drop_histograms:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'type == METRIC_DATA_TYPE_HISTOGRAM'
+
+  # Grafana pipeline only: keep GenAI metrics, drop everything else LiteLLM or the apps emit.
+  filter/gen_ai_only:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'not IsMatch(name, "^gen_ai\\.")'
+
+  # Instana's Gen AI page lists a service only when its resource carries INSTANA_PLUGIN=genai.
+  resource/genai:
+    attributes:
+      - key: INSTANA_PLUGIN
+        value: genai
+        action: upsert
+
+  # Instana breaks metrics down by gen_ai.provider.name and gen_ai.response.model; LiteLLM
+  # emits gen_ai.system and gen_ai.request.model, so copy them over where missing.
+  transform/genai_metrics:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.response.model"] == nil
+
+  transform/genai_spans:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil and attributes["gen_ai.system"] != nil
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.response.model"] == nil and attributes["gen_ai.request.model"] != nil
+          # OTel GenAI spec: an LLM call is a CLIENT span named "<operation> <model>". LiteLLM
+          # emits it as Internal "litellm_request", which Instana's Traces tab did not list.
+          - set(kind, SPAN_KIND_CLIENT) where name == "litellm_request"
+          # Name it "<app> <model>": the apps pass their name as `user`, which LiteLLM records as
+          # metadata.user_api_key_end_user_id. Falls back to "<operation> <model>".
+          - set(name, Concat([attributes["metadata.user_api_key_end_user_id"], attributes["litellm.model_group"]], " ")) where name == "litellm_request" and attributes["metadata.user_api_key_end_user_id"] != nil and attributes["metadata.user_api_key_end_user_id"] != "" and attributes["litellm.model_group"] != nil
+          - set(name, Concat([attributes["gen_ai.operation.name"], attributes["gen_ai.response.model"]], " ")) where name == "litellm_request" and attributes["gen_ai.operation.name"] != nil and attributes["gen_ai.response.model"] != nil
+          # The root span names the trace in Instana. litellm/app_identity.py stamps the app on it;
+          # LiteLLM itself only records the URL path there.
+          # Synthetic caller span from the hook: created as the root's child for its trace id,
+          # inverted here so it calls the root, giving Instana an app -> litellm-proxy call.
+          - set(parent_span_id.string, attributes["litellm.parent_span_id"]) where name == "Received Proxy Server Request" and attributes["litellm.parent_span_id"] != nil
+          - set(parent_span_id, SpanID(0x0000000000000000)) where attributes["litellm.caller_service"] != nil
+          - set(name, Concat([attributes["litellm.app_name"], attributes["litellm.model_group"]], " ")) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil and attributes["litellm.model_group"] != nil
+          - set(name, attributes["litellm.app_name"]) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil
+
+  metricstransform/genai:
+    transforms:
+      - include: ^gen_ai\..*
+        match_type: regexp
+        action: update
+        operations:
+          - action: aggregate_labels
+            label_set: [gen_ai.provider.name, gen_ai.response.model, gen_ai.token.type, gen_ai.operation.name]
+            aggregation_type: sum
+
+  # The Gen AI page counted each 60 s cumulative export as new usage (~5x LiteLLM's own count),
+  # so send per-interval deltas. The first point after a restart is dropped on purpose.
+  cumulativetodelta/genai: {}
+
+  # Moves the synthetic caller spans into a resource per app, so the app is the caller service
+  # in Instana ("Top gen AI services" groups by the calling service).
+  groupbyattrs/app:
+    keys: [litellm.caller_service]
+
+  transform/app_service:
+    error_mode: ignore
+    trace_statements:
+      - context: resource
+        statements:
+          - set(attributes["service.name"], attributes["litellm.caller_service"]) where attributes["litellm.caller_service"] != nil and attributes["litellm.caller_service"] != ""
+
+  batch: {}
+
+extensions:
+  # Disk-backed queue: buffered data survives a collector restart.
+  file_storage/queue:
+    directory: /var/lib/otelcol/queue
+
+  # Signs the remote-write calls with the instance role (IMDS); no keys in the config.
+  sigv4auth:
+    region: ${env:DEPLOY_REGION}
+    service: aps
+
+exporters:
+  otlp_grpc/instana:
+    endpoint: ${env:INSTANA_OTLP_ENDPOINT}
+    tls:
+      insecure: false
+    headers:
+      x-instana-key: ${env:INSTANA_AGENT_KEY}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+    sending_queue:
+      enabled: true
+      queue_size: 5000
+      storage: file_storage/queue
+
+  # Metrics go through the host's Instana agent so they attach to a host entity;
+  # the SaaS endpoint alone showed no metrics in the UI.
+  otlp_grpc/instana-agent:
+    endpoint: ${env:HOST_IP}:4317
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+    sending_queue:
+      enabled: true
+      queue_size: 5000
+      storage: file_storage/queue
+
+  # Amazon Managed Prometheus. Histograms stay histograms (_bucket/_sum/_count) so Grafana can
+  # draw percentiles. Resource attributes are not copied onto every series (cardinality).
+  prometheusremotewrite/amp:
+    endpoint: ${env:AMP_REMOTE_WRITE_URL}
+    auth:
+      authenticator: sigv4auth
+    resource_to_telemetry_conversion:
+      enabled: false
+    target_info:
+      enabled: false
+    external_labels:
+      environment: ${env:DEPLOY_ENV}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+
+  debug:
+    verbosity: basic
+
+service:
+  extensions: [file_storage/queue, sigv4auth]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, resource/genai, transform/genai_spans, groupbyattrs/app, transform/app_service, batch]
+      exporters: [debug, otlp_grpc/instana]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, metricstransform/aggregate, transform/histogram_to_sum, filter/drop_histograms, batch]
+      exporters: [debug, otlp_grpc/instana-agent]
+    # Gen AI page: histograms kept, sent straight to the SaaS OTLP endpoint.
+    metrics/genai:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, resource/genai, filter/gen_ai_only, transform/genai_metrics, metricstransform/genai, cumulativetodelta/genai, batch]
+      exporters: [otlp_grpc/instana]
+    metrics/grafana:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, filter/gen_ai_only, metricstransform/aggregate, batch]
+      exporters: [prometheusremotewrite/amp]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [debug, otlp_grpc/instana]

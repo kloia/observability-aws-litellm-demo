@@ -1,0 +1,183 @@
+name: llm-observability-demo
+
+services:
+  litellm:
+    # Pinned. The task text says main-latest; a moving tag makes a demo unreproducible.
+    # The -database image carries the DB client; spend logs power the LiteLLM UI at /ui.
+    image: ghcr.io/berriai/litellm-database:v1.109.1
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      AWS_REGION_NAME: ${AWS_REGION}
+      # Credentials come from the instance role via IMDS; no AWS keys are set here.
+      OTEL_EXPORTER: otlp_http
+      OTEL_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: litellm-proxy
+      LITELLM_OTEL_INTEGRATION_ENABLE_METRICS: "true"
+      # Default is every 5 s with cumulative histograms: ~617k points in 3 h, enough to
+      # run the Instana agent out of heap. One minute is plenty for a dashboard.
+      OTEL_METRIC_EXPORT_INTERVAL: "60000"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./litellm/app_identity.py:/app/app_identity.py:ro
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      otel-collector:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: litellm
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    # otel-collector-aws.yaml (default) or otel-collector-instana.yaml; set COLLECTOR_CONFIG in .env.
+    command: ["--config=/etc/otelcol/${COLLECTOR_CONFIG:-otel-collector-aws.yaml}"]
+    # A fresh named volume is root-owned and the image runs as uid 10001, so the
+    # disk queue fails with "permission denied" and the container restart-loops.
+    user: "0:0"
+    environment:
+      DEPLOY_ENV: ${DEPLOY_ENV}
+      DEPLOY_REGION: ${AWS_REGION}
+      INSTANA_OTLP_ENDPOINT: ${INSTANA_OTLP_ENDPOINT}
+      INSTANA_AGENT_KEY: ${INSTANA_AGENT_KEY}
+      HOST_IP: ${HOST_IP}
+      AMP_REMOTE_WRITE_URL: ${AMP_REMOTE_WRITE_URL}
+    volumes:
+      - ./otel:/etc/otelcol:ro
+      - otel-queue:/var/lib/otelcol/queue
+    # The host's Instana agent listens on 4317/4318 (host network), so the
+    # collector's host-side debug ports are shifted. Containers still use otel-collector:4317.
+    ports:
+      - "127.0.0.1:14317:4317"
+      - "127.0.0.1:14318:4318"
+    restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.13.3
+    environment:
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
+      ENABLE_OLLAMA_API: "false"
+      WEBUI_AUTH: "false"
+    volumes:
+      - open-webui-data:/app/backend/data
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      - litellm
+    restart: unless-stopped
+
+  # One-shot: creates the coolfix role and database in the same Postgres, then the schema. Safe to re-run.
+  coolfix-db-init:
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/init.sh"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      COOLFIX_DB_PASSWORD: ${COOLFIX_DB_PASSWORD}
+    volumes:
+      - ./apps/coolfix-db/init.sh:/init.sh:ro
+      - ./apps/coolfix-db/schema.sql:/schema.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # Showcase front end for a fictional air-conditioner repair service (demo data only).
+  coolfix-web:
+    build:
+      context: ./apps
+      dockerfile: coolfix-web/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: coolfix-web
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "healthz,otlp,static"
+      CHATBOT_URL: http://coolfix-chatbot:8000
+      COLLECTOR_URL: http://otel-collector:4318
+    ports:
+      - "127.0.0.1:8080:8000"
+    depends_on:
+      - coolfix-chatbot
+    restart: unless-stopped
+
+  coolfix-chatbot:
+    build:
+      context: ./apps
+      dockerfile: coolfix-chatbot/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: coolfix-chatbot
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "healthz"
+      LLM_BASE_URL: http://litellm:4000/v1
+      LLM_API_KEY: ${LITELLM_MASTER_KEY}
+      LLM_MODEL: haiku
+      COOLFIX_DB_URL: postgresql://coolfix:${COOLFIX_DB_PASSWORD}@postgres:5432/coolfix
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      litellm:
+        condition: service_started
+      coolfix-db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Back-office worker: no port, polls the database for new tickets.
+  coolfix-triage:
+    build:
+      context: ./apps
+      dockerfile: coolfix-triage/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: coolfix-triage
+      LLM_BASE_URL: http://litellm:4000/v1
+      LLM_API_KEY: ${LITELLM_MASTER_KEY}
+      LLM_MODEL: haiku
+      COOLFIX_DB_URL: postgresql://coolfix:${COOLFIX_DB_PASSWORD}@postgres:5432/coolfix
+    depends_on:
+      litellm:
+        condition: service_started
+      coolfix-db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  coolfix-tech-assistant:
+    build:
+      context: ./apps
+      dockerfile: coolfix-tech-assistant/Dockerfile
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: coolfix-tech-assistant
+      OTEL_PYTHON_FASTAPI_EXCLUDED_URLS: "healthz"
+      LLM_BASE_URL: http://litellm:4000/v1
+      LLM_API_KEY: ${LITELLM_MASTER_KEY}
+      LLM_MODEL: sonnet
+      COOLFIX_DB_URL: postgresql://coolfix:${COOLFIX_DB_PASSWORD}@postgres:5432/coolfix
+    ports:
+      - "127.0.0.1:8003:8000"
+    depends_on:
+      litellm:
+        condition: service_started
+      coolfix-db-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  otel-queue:
+  open-webui-data:
+  pgdata:
