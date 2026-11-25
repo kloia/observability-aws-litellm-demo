@@ -1,0 +1,194 @@
+{
+  "title": "LLM cost (Bedrock)",
+  "uid": "obs164-cost",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "obs-164",
+    "llm"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Estimated cost (selected range)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Haiku cost",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Sonnet cost",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Cost per request",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6) / sum(increase(gen_ai_client_operation_duration_seconds_count[$__range]))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 5
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Cost by model (USD per interval)",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__rate_interval])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__rate_interval])) * 5.5) / 1e6",
+          "legendFormat": "haiku"
+        },
+        {
+          "refId": "B",
+          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__rate_interval])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__rate_interval])) * 16.5) / 1e6",
+          "legendFormat": "sonnet"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 5
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "Price list (USD per 1M tokens)",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "| Model | Input | Output |\n|---|---|---|\n| Claude Haiku 4.5 | 1.10 | 5.50 |\n| Claude Sonnet 4.6 | 3.30 | 16.50 |\n\nAmazon Bedrock on-demand, EU (Ireland) geo cross-region profile (`eu.*`), from the AWS Price List API (service `AmazonBedrockFoundationModels`). Prompt caching and batch are priced separately and not included.\n\nCost = tokens x price. It is an estimate from token counters, not the AWS bill."
+      }
+    }
+  ]
+}

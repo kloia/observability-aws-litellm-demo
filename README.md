@@ -56,7 +56,7 @@ asynchronous triage worker that picks the ticket up later.
      --apply
    ```
 
-5. Verify and generate traffic: `scripts/verify.sh`, `scripts/synthetic-traffic.sh` (cron every 5 min on the server).
+5. Verify with `scripts/verify.sh`, then use the site in a browser. All traffic comes from real browser sessions; there is no synthetic load.
 
 ## Notes
 

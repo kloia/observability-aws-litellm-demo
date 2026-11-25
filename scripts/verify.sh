@@ -87,7 +87,7 @@ function print_usage {
   echo
   echo "Usage: $SCRIPT_NAME [OPTIONS]"
   echo
-  echo "Checks containers, the LiteLLM health endpoint, a mock completion, optionally a"
+  echo "Checks containers, the LiteLLM health endpoint, optionally a"
   echo "Bedrock completion, and the collector's recent export errors. Read-only."
   echo "Collector log lines older than --since are ignored on purpose."
   echo
@@ -185,14 +185,6 @@ function main {
     log_info "OK    litellm liveliness 200"
   else
     log_error "FAIL  litellm liveliness returned '$code'"
-    failures=$((failures + 1))
-  fi
-
-  code="$(complete "$master_key" mock || true)"
-  if [[ "$code" == "200" ]]; then
-    log_info "OK    mock completion 200"
-  else
-    log_error "FAIL  mock completion returned '$code'"
     failures=$((failures + 1))
   fi
 

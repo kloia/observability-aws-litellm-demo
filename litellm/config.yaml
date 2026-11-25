@@ -10,12 +10,6 @@ model_list:
       model: bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: eu-west-1
 
-  # Answers locally without calling Bedrock. Used to measure proxy + collector overhead.
-  - model_name: mock
-    litellm_params:
-      model: openai/mock-model
-      api_key: not-used
-      mock_response: "mock reply"
 
 router_settings:
   timeout: 30
