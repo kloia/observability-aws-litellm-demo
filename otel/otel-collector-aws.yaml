@@ -76,6 +76,9 @@ processors:
         statements:
           - set(attributes["service.name"], attributes["litellm.caller_service"]) where attributes["litellm.caller_service"] != nil and attributes["litellm.caller_service"] != ""
 
+  # The sum connector emits delta sums; Prometheus remote write needs cumulative.
+  deltatocumulative: {}
+
   batch: {}
 
 connectors:
@@ -91,6 +94,27 @@ connectors:
       - name: db.system
       - name: ui.element
     metrics_flush_interval: 60s
+
+  # Sums the token counts LiteLLM puts on its request spans, per calling app and model. LiteLLM's
+  # own token metric has no app label; this is what the cost-by-service pie reads.
+  sum/tokens:
+    spans:
+      llm.app.tokens.input:
+        description: Input tokens per app and model
+        source_attribute: gen_ai.usage.input_tokens
+        conditions:
+          - 'attributes["gen_ai.usage.input_tokens"] != nil'
+        attributes:
+          - key: gen_ai.request.model
+          - key: metadata.user_api_key_end_user_id
+      llm.app.tokens.output:
+        description: Output tokens per app and model
+        source_attribute: gen_ai.usage.output_tokens
+        conditions:
+          - 'attributes["gen_ai.usage.output_tokens"] != nil'
+        attributes:
+          - key: gen_ai.request.model
+          - key: metadata.user_api_key_end_user_id
 
 extensions:
   # Signs the remote-write and OTLP calls with the instance role (IMDS); no keys in the config.
@@ -130,10 +154,14 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, resource, transform/genai_spans, groupbyattrs/app, transform/app_service, batch]
-      exporters: [otlphttp/xray, spanmetrics]
+      exporters: [otlphttp/xray, spanmetrics, sum/tokens]
     metrics/spans:
       receivers: [spanmetrics]
       processors: [memory_limiter, batch]
+      exporters: [prometheusremotewrite/amp]
+    metrics/tokens:
+      receivers: [sum/tokens]
+      processors: [memory_limiter, deltatocumulative, batch]
       exporters: [prometheusremotewrite/amp]
     metrics/genai:
       receivers: [otlp]
