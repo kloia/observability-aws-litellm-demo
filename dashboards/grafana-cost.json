@@ -26,7 +26,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6",
+          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 5.5) / 1e6 + ((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
           "instant": true
         }
       ],
@@ -59,7 +59,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6",
+          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 5.5) / 1e6",
           "instant": true
         }
       ],
@@ -92,7 +92,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6",
+          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
           "instant": true
         }
       ],
@@ -125,7 +125,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) * 5.5) / 1e6 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) * 16.5) / 1e6) / sum(increase(gen_ai_client_operation_duration_seconds_count[$__range]))",
+          "expr": "(((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku.*\"}[$__range])) or vector(0)) * 5.5) / 1e6 + ((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet.*\"}[$__range])) or vector(0)) * 16.5) / 1e6) / sum(increase(gen_ai_client_operation_duration_seconds_count[$__range]))",
           "instant": true
         }
       ],

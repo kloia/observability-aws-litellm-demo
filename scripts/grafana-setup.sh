@@ -98,6 +98,7 @@ function print_usage {
   echo -e "  --amp-endpoint\t\tAMP query endpoint (terraform output amp_endpoint). Required."
   echo -e "  --region\t\t\tAWS region. Default: eu-west-1."
   echo -e "  --dashboards-dir\t\tFolder with grafana-*.json dashboards. Default: dashboards/."
+  echo -e "  --install-xray-plugin\tTurn plugin management on, install the X-Ray data source plugin, turn it off again."
   echo -e "  --apply\t\t\tActually change the workspace."
   echo -e "  --log-file\t\tAppend all output to this file as well as the terminal."
   echo -e "  \t\t\tDefault: logs/<UTC timestamp>.log next to this script."
@@ -118,6 +119,43 @@ function grafana_api {
   # The token goes in through stdin, so it never shows up in the process list.
   printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -s -m 30 -K - -X "$method" "$url" \
     -H 'Content-Type: application/json' ${body:+-d "$body"}
+}
+
+# The workspace blocks plugin installs by default (pluginAdminEnabled=false); it is on only for the install.
+function set_plugin_admin {
+  local readonly region="$1"
+  local readonly workspace_id="$2"
+  local readonly enabled="$3"
+
+  aws --region "$region" grafana update-workspace-configuration --workspace-id "$workspace_id" \
+    --configuration "{\"plugins\":{\"pluginAdminEnabled\":${enabled}}}"
+
+  local status=""
+  for i in $(seq 1 30); do
+    sleep 10
+    status="$(aws --region "$region" grafana describe-workspace --workspace-id "$workspace_id" \
+      --query workspace.status --output text)"
+    if [[ "$status" == "ACTIVE" ]]; then
+      log_info "pluginAdminEnabled=${enabled}, workspace ACTIVE"
+      return 0
+    fi
+  done
+
+  log_error "workspace did not return to ACTIVE after the configuration change (status $status)"
+  return 1
+}
+
+function install_xray_plugin {
+  local readonly token="$1"
+  local readonly base="$2"
+  local readonly region="$3"
+  local readonly workspace_id="$4"
+
+  set_plugin_admin "$region" "$workspace_id" true
+  local reply
+  reply="$(grafana_api "$token" POST "${base}/api/plugins/grafana-x-ray-datasource/install" '{}')"
+  log_info "x-ray plugin install: $(echo "$reply" | jq -r '.message // "no message"')"
+  set_plugin_admin "$region" "$workspace_id" false
 }
 
 function upsert_datasource {
@@ -143,6 +181,7 @@ function main {
   local amp_endpoint=""
   local region="eu-west-1"
   local dashboards_dir="${SCRIPT_DIR}/../dashboards"
+  local install_plugin="false"
   local apply="false"
   local log_file_arg=""
   local no_log_file="false"
@@ -166,6 +205,9 @@ function main {
       --dashboards-dir)
         dashboards_dir="$2"
         shift
+        ;;
+      --install-xray-plugin)
+        install_plugin="true"
         ;;
       --apply)
         apply="true"
@@ -233,6 +275,10 @@ function main {
   token="$(aws --region "$region" grafana create-workspace-service-account-token --workspace-id "$workspace_id" \
     --service-account-id "$sa_id" --name setup --seconds-to-live 900 --query serviceAccountToken.key --output text)"
   assert_not_empty "service account token" "$token"
+
+  if [[ "$install_plugin" == "true" ]]; then
+    install_xray_plugin "$token" "$base" "$region" "$workspace_id"
+  fi
 
   local readonly ds_body="$(jq -n --arg url "$amp_url" --arg region "$region" '{
     name: "AMP-obs164", type: "prometheus", access: "proxy", url: $url, isDefault: true,
