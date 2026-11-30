@@ -60,6 +60,12 @@ data "aws_iam_policy_document" "server" {
     actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
     resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${var.ssm_parameter_prefix}/*"]
   }
+
+  statement {
+    sid       = "ReadDeployPackage"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.package.arn}/package/*"]
+  }
 }
 
 resource "aws_iam_role_policy" "server" {

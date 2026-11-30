@@ -10,6 +10,11 @@ model_list:
       model: bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: eu-west-1
 
+  - model_name: sonnet-4-5
+    litellm_params:
+      model: bedrock/eu.anthropic.claude-sonnet-4-5-20250929-v1:0
+      aws_region_name: eu-west-1
+
 
 router_settings:
   timeout: 30

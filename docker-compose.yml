@@ -55,9 +55,9 @@ services:
     environment:
       DEPLOY_ENV: ${DEPLOY_ENV}
       DEPLOY_REGION: ${AWS_REGION}
-      INSTANA_OTLP_ENDPOINT: ${INSTANA_OTLP_ENDPOINT}
-      INSTANA_AGENT_KEY: ${INSTANA_AGENT_KEY}
-      HOST_IP: ${HOST_IP}
+      INSTANA_OTLP_ENDPOINT: ${INSTANA_OTLP_ENDPOINT:-}
+      INSTANA_AGENT_KEY: ${INSTANA_AGENT_KEY:-}
+      HOST_IP: ${HOST_IP:-}
       AMP_REMOTE_WRITE_URL: ${AMP_REMOTE_WRITE_URL}
     volumes:
       - ./otel:/etc/otelcol:ro
@@ -147,7 +147,7 @@ services:
       OTEL_SERVICE_NAME: coolfix-triage
       LLM_BASE_URL: http://litellm:4000/v1
       LLM_API_KEY: ${LITELLM_MASTER_KEY}
-      LLM_MODEL: haiku
+      LLM_MODEL: sonnet-4-5
       COOLFIX_DB_URL: postgresql://coolfix:${COOLFIX_DB_PASSWORD}@postgres:5432/coolfix
     depends_on:
       litellm:

@@ -19,52 +19,57 @@ asynchronous triage worker that picks the ticket up later.
 
 ## Prerequisites
 
-- AWS SSO session, Terraform, `jq`, `yq`, `awscurl`, AWS Session Manager plugin.
+- AWS SSO session, Terraform 1.9+, the AWS Session Manager plugin.
 - Region `eu-west-1`; Bedrock model access for Claude Haiku and Sonnet.
 - A Grafana admin: IAM Identity Center user id (`grafana_admin_user_id`).
+- CloudWatch Transaction Search must be **off** before the first apply: CloudFormation can only enable it from off, and the setting is account-wide.
 
 ## Steps
 
-1. Infrastructure (EC2 with SSM only, AMP, AMG, X-Ray group, IAM):
+Everything is Terraform. There are two root modules because the Grafana provider needs a workspace
+and a token that exist only after the first one is applied.
+
+1. Platform: server, IAM, AMP, AMG, Transaction Search, secrets, and the deploy of the stack.
 
    ```bash
    cd terraform
-   cp terraform.tfvars.example terraform.tfvars   # fill vpc_id, subnet_id, grafana_admin_user_id
+   cp terraform.tfvars.example terraform.tfvars   # fill owner, cost_center, vpc_id, subnet_id, grafana_admin_user_id
    terraform init && terraform apply
    ```
 
-2. X-Ray OTLP needs CloudWatch Transaction Search (account-wide, takes about 6 minutes):
+   Editing anything under `apps/`, `litellm/`, `otel/` or `docker-compose.yml` and running `terraform apply`
+   again packages the change, uploads it and rolls it out to the server.
+
+2. Grafana content: data sources and dashboards.
 
    ```bash
-   scripts/enable-transaction-search.sh --apply
-   # undo: scripts/enable-transaction-search.sh --rollback --apply
+   cd grafana
+   terraform init && terraform apply
    ```
 
-3. Secrets into SSM, then ship and start the stack:
+3. Use the site in a browser through Session Manager port forwarding. All traffic comes from real browser sessions; there is no synthetic load.
 
    ```bash
-   scripts/put-secrets.sh --help
-   scripts/deploy.sh --instance-id "$(terraform -chdir=terraform output -raw instance_id)" --apply
+   aws ssm start-session --target "$(terraform -chdir=terraform output -raw instance_id)" \
+     --document-name AWS-StartPortForwardingSession \
+     --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
    ```
 
-4. Grafana data sources and dashboards (`dashboards/grafana-*.json`):
+## Layout
 
-   ```bash
-   scripts/grafana-setup.sh \
-     --workspace-id "$(terraform -chdir=terraform output -raw grafana_workspace_id)" \
-     --amp-endpoint "$(terraform -chdir=terraform output -raw amp_endpoint)" \
-     --apply
-   ```
-
-5. Verify with `scripts/verify.sh`, then use the site in a browser. All traffic comes from real browser sessions; there is no synthetic load.
+| Path | What it manages |
+|---|---|
+| `terraform/` | EC2, IAM, AMP, AMG, X-Ray group, Transaction Search (`transaction_search.tf`), secrets (`secrets.tf`), package and rollout (`deploy.tf`) |
+| `terraform/grafana/` | Data sources, folder and dashboards from `dashboards/grafana-*.json` |
+| `otel/otel-collector-aws.yaml` | Collector pipelines |
+| `litellm/config.yaml` | Models behind the gateway |
 
 ## Notes
 
-- Collector config is `otel/otel-collector-aws.yaml` (default); `COLLECTOR_CONFIG` selects another.
 - AMP data source needs `timeInterval: 60s`, otherwise rate panels stay empty.
-- X-Ray panels in Grafana need the X-Ray plugin, which the workspace does not ship; traces are
-  viewable in the CloudWatch / X-Ray console.
+- The trace tables query the `aws/spans` log group through the CloudWatch data source; there is no service map.
 - Frontend OTel bundle is built in the `coolfix-web` Docker image (versions pinned in
   `apps/coolfix-web/otel/package.json`; "latest" packages are mutually incompatible).
 - Message text is never put on spans.
-- `terraform destroy` removes AMP and AMG too (metrics and dashboards go; dashboard JSON stays in git).
+- `terraform destroy` removes AMP and AMG too (metrics and dashboards go; dashboard JSON stays in git). Destroy
+  `terraform/grafana` first. The Transaction Search stack is deleted with the platform and turns the setting off.

@@ -58,3 +58,9 @@ variable "grafana_admin_user_id" {
   type        = string
   description = "IAM Identity Center user id that gets Admin in the Grafana workspace."
 }
+
+variable "span_indexing_percentage" {
+  type        = number
+  description = "Share of spans Transaction Search indexes, 0-100. Unindexed spans are still stored."
+  default     = 100
+}

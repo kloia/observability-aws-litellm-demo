@@ -4,7 +4,6 @@
 .terraform/
 terraform/terraform.tfvars
 terraform/tfplan
-scripts/logs/
 logs/
 .DS_Store
 __pycache__/

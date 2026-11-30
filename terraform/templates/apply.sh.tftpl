@@ -1,0 +1,33 @@
+set -e
+# package ${package_hash}
+export PATH=$PATH:/snap/bin
+
+# First-boot setup (user_data) must be finished before the stack can start.
+for i in $(seq 1 60); do
+  [ -f /var/log/llm-demo-bootstrap.done ] && break
+  sleep 5
+done
+
+mkdir -p /opt/llm-demo
+cd /opt/llm-demo
+aws s3 cp s3://${bucket}/${object_key} /tmp/llm-demo.zip --region ${region} --only-show-errors
+unzip -oq /tmp/llm-demo.zip -d /opt/llm-demo
+
+get() {
+  aws ssm get-parameter --region ${region} --name "${prefix}/$1" --with-decryption \
+    --query Parameter.Value --output text
+}
+
+umask 077
+cat > .env <<EOF
+AWS_REGION=${region}
+DEPLOY_ENV=${environment}
+LITELLM_MASTER_KEY=$(get litellm-master-key)
+POSTGRES_PASSWORD=$(get postgres-password)
+COOLFIX_DB_PASSWORD=$(get coolfix-db-password)
+AMP_REMOTE_WRITE_URL=$(get amp-remote-write-url)
+HOST_IP=$(hostname -I | awk '{print $1}')
+EOF
+
+docker compose up -d --build --remove-orphans
+docker compose ps

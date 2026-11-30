@@ -1,5 +1,5 @@
 # AWS-only pipeline: traces to X-Ray (OTLP), metrics to Amazon Managed Prometheus. No Instana.
-# Needs CloudWatch Transaction Search (scripts/enable-transaction-search.sh): X-Ray's OTLP endpoint
+# Needs CloudWatch Transaction Search (terraform/transaction_search.tf): the X-Ray OTLP endpoint
 # rejects traces otherwise.
 receivers:
   otlp:

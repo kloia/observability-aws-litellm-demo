@@ -44,10 +44,11 @@ resource "aws_iam_role_policy" "grafana_amp" {
   policy = data.aws_iam_policy_document.grafana_amp.json
 }
 
-# Trace panels read X-Ray; AWS's read-only managed policy is the documented one for the data source.
-resource "aws_iam_role_policy_attachment" "grafana_xray" {
+# Trace panels run Logs Insights queries on the aws/spans log group; AWS's managed policy is the
+# documented one for the CloudWatch data source.
+resource "aws_iam_role_policy_attachment" "grafana_cloudwatch" {
   role       = aws_iam_role.grafana.name
-  policy_arn = "arn:aws:iam::aws:policy/AWSXrayReadOnlyAccess"
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonGrafanaCloudWatchAccess"
 }
 
 resource "aws_grafana_workspace" "llm" {
@@ -55,10 +56,25 @@ resource "aws_grafana_workspace" "llm" {
   account_access_type      = "CURRENT_ACCOUNT"
   authentication_providers = ["AWS_SSO"]
   permission_type          = "SERVICE_MANAGED"
-  data_sources             = ["PROMETHEUS", "XRAY"]
+  data_sources             = ["PROMETHEUS", "CLOUDWATCH"]
   role_arn                 = aws_iam_role.grafana.arn
 
-  depends_on = [aws_iam_role_policy.grafana_amp, aws_iam_role_policy_attachment.grafana_xray]
+  depends_on = [aws_iam_role_policy.grafana_amp, aws_iam_role_policy_attachment.grafana_cloudwatch]
+}
+
+# Used by the Grafana provider in terraform/grafana. Terraform rotates it by replacing the token
+# when it expires (maximum 30 days), so nothing long-lived is kept by hand.
+resource "aws_grafana_workspace_service_account" "terraform" {
+  name         = "terraform"
+  grafana_role = "ADMIN"
+  workspace_id = aws_grafana_workspace.llm.id
+}
+
+resource "aws_grafana_workspace_service_account_token" "terraform" {
+  name               = "terraform"
+  service_account_id = aws_grafana_workspace_service_account.terraform.service_account_id
+  seconds_to_live    = 2592000
+  workspace_id       = aws_grafana_workspace.llm.id
 }
 
 # Without this the user signs in and sees "no access".
@@ -68,7 +84,7 @@ resource "aws_grafana_role_association" "admin" {
   user_ids     = [var.grafana_admin_user_id]
 }
 
-# Read by scripts/render-env.sh on the server; not a secret.
+# Read by the deploy association on the server; not a secret.
 resource "aws_ssm_parameter" "amp_remote_write_url" {
   name  = "${var.ssm_parameter_prefix}/amp-remote-write-url"
   type  = "String"
