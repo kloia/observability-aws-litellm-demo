@@ -28,7 +28,7 @@
     el.className = cls === 'ticket' ? 'ticket' : 'msg ' + cls;
     if (cls === 'ticket') {
       const b = document.createElement('b');
-      b.textContent = 'Arıza kaydınız oluşturulmuştur';
+      b.textContent = 'Your repair ticket has been created';
       el.appendChild(b);
       el.appendChild(document.createTextNode(text));
     } else {
@@ -61,7 +61,7 @@
     session = newSession();
     log.textContent = '';
     quick.hidden = false;
-    add('Merhaba, ben CoolFix asistanı. Klimanızın markası, modeli ve arızası nedir?', 'bot');
+    add('Hello, I am the CoolFix assistant. What brand and model is your air conditioner, and what is wrong with it?', 'bot');
   }
 
   async function post(text) {
@@ -91,10 +91,10 @@
         ? await context.with(trace.setSpan(context.active(), span), () => post(text))
         : await post(text);
       pending.textContent = data.reply;
-      if (data.ticket_id) add('Kayıt numaranız: ' + data.ticket_id + '. Bölgenizdeki teknisyen atanacak.', 'ticket');
+      if (data.ticket_id) add('Your ticket number is ' + data.ticket_id + '. A technician in your area will be assigned.', 'ticket');
       if (span) span.setAttribute('chat.ticket_created', Boolean(data.ticket_id));
     } catch (err) {
-      pending.textContent = 'Şu an yanıt veremiyorum, lütfen biraz sonra tekrar deneyin.';
+      pending.textContent = 'I cannot answer right now, please try again in a moment.';
       if (span) span.recordException(err);
     } finally {
       if (span) span.end();

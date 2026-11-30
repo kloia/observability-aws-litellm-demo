@@ -21,11 +21,9 @@ router_settings:
   num_retries: 1
 
 litellm_settings:
-  # app_identity tags the root span with the calling app (see litellm/app_identity.py).
-  callbacks: ["otel", "prometheus", "app_identity.proxy_handler_instance"]
-  # /metrics asks for the API key by default (v1.85+). The Instana agent cannot send a bearer
-  # key; the port is bound to 127.0.0.1 only, so the endpoint is not reachable from outside.
-  require_auth_for_metrics_endpoint: false
+  # Spans and metrics leave over OTLP. The calling app arrives in the request's `user` field and
+  # LiteLLM exports it as metadata.user_api_key_end_user_id.
+  callbacks: ["otel"]
   # true keeps prompts and responses out of spans; metadata is still exported.
   turn_off_message_logging: false
 

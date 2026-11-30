@@ -33,7 +33,7 @@ variable "vpc_id" {
 
 variable "subnet_id" {
   type        = string
-  description = "Private subnet with a NAT route. Egress is needed for Bedrock, Instana, package repos and SSM."
+  description = "Private subnet with a NAT route. Egress is needed for Bedrock, X-Ray, package repos and SSM."
 }
 
 variable "instance_type" {
@@ -50,7 +50,7 @@ variable "root_volume_gb" {
 
 variable "ssm_parameter_prefix" {
   type        = string
-  description = "SSM Parameter Store path the server may read (Instana key, endpoint, LiteLLM key)."
+  description = "SSM Parameter Store path the server may read (the generated passwords and the AMP endpoint)."
   default     = "/obs-164"
 }
 

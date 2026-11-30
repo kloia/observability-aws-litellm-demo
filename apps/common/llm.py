@@ -52,4 +52,4 @@ def run_tools(client: OpenAI, model: str, messages: list, tools: list, handlers:
                 "tool_call_id": call.id,
                 "content": json.dumps(result, ensure_ascii=False, default=str),
             })
-    return "Şu an yanıt oluşturamadım, lütfen tekrar deneyin."
+    return "I could not produce an answer right now, please try again."

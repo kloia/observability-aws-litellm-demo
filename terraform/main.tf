@@ -86,7 +86,7 @@ resource "aws_security_group" "server" {
   vpc_id      = var.vpc_id
 
   egress {
-    description = "All outbound (Bedrock, Instana OTLP, package repos, SSM)"
+    description = "All outbound (Bedrock, X-Ray, package repos, SSM)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"

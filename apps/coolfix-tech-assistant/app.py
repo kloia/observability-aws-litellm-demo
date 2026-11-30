@@ -15,9 +15,10 @@ client = llm.llm_client()
 MODEL = os.environ.get("LLM_MODEL", "sonnet")
 
 SYSTEM = (
-    "Sen CoolFix Servis teknisyenlerinin saha asistanısın. Kısa ve teknik Türkçe yaz. "
-    "Kayıt numarası verilirse get_ticket ile kaydı oku. Hata kodu sorulursa search_error_codes kullan; "
-    "veritabanında yoksa bunu açıkça söyle, tahmin yürütme. Teknisyen not eklemeni isterse add_job_note kullan."
+    "You are the field assistant for CoolFix Service technicians. Write short, technical English. "
+    "If a ticket number is given, read the ticket with get_ticket. If an error code is asked about, use "
+    "search_error_codes; if it is not in the database, say so plainly and do not guess. "
+    "If the technician asks you to add a note, use add_job_note."
 )
 
 TOOLS = [
@@ -72,7 +73,7 @@ def ask(body: AskIn):
                          (args["ticket_id"], body.technician, args["note"]))
         return {"ok": True}
 
-    question = body.question if body.ticket_id is None else f"Kayıt {body.ticket_id}: {body.question}"
+    question = body.question if body.ticket_id is None else f"Ticket {body.ticket_id}: {body.question}"
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
     answer = llm.run_tools(client, MODEL, messages, TOOLS,
                            {"get_ticket": get_ticket, "search_error_codes": search_error_codes,

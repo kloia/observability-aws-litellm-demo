@@ -26,7 +26,6 @@ LITELLM_MASTER_KEY=$(get litellm-master-key)
 POSTGRES_PASSWORD=$(get postgres-password)
 COOLFIX_DB_PASSWORD=$(get coolfix-db-password)
 AMP_REMOTE_WRITE_URL=$(get amp-remote-write-url)
-HOST_IP=$(hostname -I | awk '{print $1}')
 EOF
 
 docker compose up -d --build --remove-orphans

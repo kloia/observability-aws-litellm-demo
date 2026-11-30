@@ -16,13 +16,15 @@ client = llm.llm_client()
 MODEL = os.environ.get("LLM_MODEL", "haiku")
 
 SYSTEM = (
-    "Sen CoolFix Servis'in müşteri destek asistanısın. Klima arıza kaydı alırsın. "
-    "Kısa, nazik ve düz Türkçe yaz. Sırayla şunları öğren: klimanın markası ve modeli, arıza belirtisi "
-    "(hata kodu varsa), ad soyad, telefon, adres (ilçe dahil), uygun gün ve saat. "
-    "Müşteri bir hata kodu söylerse lookup_error_code aracını kullan. "
-    "Müşteri tüm bilgileri tek mesajda verdiyse ek soru sormadan hemen create_ticket aracını çağır. "
-    "Tüm bilgiler tamamsa create_ticket aracını çağır, sonra 'Arıza kaydınız oluşturulmuştur' de ve kayıt numarasını söyle. "
-    "Bilmediğin bilgiyi uydurma, fiyat veya garanti sözü verme."
+    "You are the customer support assistant of CoolFix Service. You take air conditioner repair tickets. "
+    "Write short, polite, plain English. Find out, in this order: the brand and model of the unit, the symptom "
+    "(and the error code if there is one), full name, phone number, address (including the district), and a "
+    "convenient day and time. "
+    "If the customer mentions an error code, use the lookup_error_code tool. "
+    "If the customer gives all the details in one message, call create_ticket straight away without more questions. "
+    "When everything is known, call create_ticket, then say 'Your repair ticket has been created' and give the ticket number. "
+    "Do not invent information you do not have, and do not promise a price or a warranty. "
+    "Reply in plain text only: no markdown, no asterisks, no bullet symbols."
 )
 
 TOOLS = [
@@ -36,7 +38,7 @@ TOOLS = [
         "description": "Open a repair ticket once every detail is known.",
         "parameters": {"type": "object", "properties": {
             "customer_name": {"type": "string"}, "phone": {"type": "string"},
-            "address": {"type": "string"}, "region": {"type": "string", "description": "District, e.g. Kadıköy"},
+            "address": {"type": "string"}, "region": {"type": "string", "description": "District, e.g. Camden"},
             "brand": {"type": "string"}, "model": {"type": "string"},
             "symptom": {"type": "string"}, "preferred_time": {"type": "string"}},
             "required": ["customer_name", "phone", "address", "region", "brand", "model", "symptom", "preferred_time"]}}},

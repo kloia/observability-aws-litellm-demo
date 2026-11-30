@@ -26,7 +26,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6) + (((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6) + (((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6)",
+          "expr": "(((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6) + (((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6) + (((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6)",
           "instant": true
         }
       ],
@@ -59,7 +59,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6",
+          "expr": "((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6",
           "instant": true
         }
       ],
@@ -92,7 +92,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
+          "expr": "((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
           "instant": true
         }
       ],
@@ -125,7 +125,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
+          "expr": "((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6",
           "instant": true
         }
       ],
@@ -158,7 +158,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "((((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6) + (((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6) + (((sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6)) / sum(increase(gen_ai_client_operation_duration_seconds_count[$__range]))",
+          "expr": "((((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 1.1 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) or vector(0)) * 5.5) / 1e6) + (((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) or vector(0)) * 16.5) / 1e6) + (((sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 3.3 + (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) or vector(0)) * 16.5) / 1e6)) / sum(increase(traces_span_metrics_calls_total{service_name=\"litellm-proxy\",span_kind=\"SPAN_KIND_CLIENT\",gen_ai_request_model!=\"\"}[$__range]))",
           "instant": true
         }
       ],
@@ -191,7 +191,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (model) (label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) * 1.1 / 1e6, \"model\", \"haiku\", \"\", \"\"),\"k\",\"0\",\"\",\"\") or label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) * 5.5 / 1e6, \"model\", \"haiku\", \"\", \"\"),\"k\",\"1\",\"\",\"\") or label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) * 3.3 / 1e6, \"model\", \"sonnet-4.6\", \"\", \"\"),\"k\",\"2\",\"\",\"\") or label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) * 16.5 / 1e6, \"model\", \"sonnet-4.6\", \"\", \"\"),\"k\",\"3\",\"\",\"\") or label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) * 3.3 / 1e6, \"model\", \"sonnet-4.5\", \"\", \"\"),\"k\",\"4\",\"\",\"\") or label_replace(label_replace(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) * 16.5 / 1e6, \"model\", \"sonnet-4.5\", \"\", \"\"),\"k\",\"5\",\"\",\"\"))",
+          "expr": "sum by (model) (label_replace(label_replace(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) * 1.1 / 1e6, \"model\", \"haiku\", \"\", \"\"),\"k\",\"0\",\"\",\"\") or label_replace(label_replace(sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__range])) * 5.5 / 1e6, \"model\", \"haiku\", \"\", \"\"),\"k\",\"1\",\"\",\"\") or label_replace(label_replace(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) * 3.3 / 1e6, \"model\", \"sonnet-4.6\", \"\", \"\"),\"k\",\"2\",\"\",\"\") or label_replace(label_replace(sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__range])) * 16.5 / 1e6, \"model\", \"sonnet-4.6\", \"\", \"\"),\"k\",\"3\",\"\",\"\") or label_replace(label_replace(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) * 3.3 / 1e6, \"model\", \"sonnet-4.5\", \"\", \"\"),\"k\",\"4\",\"\",\"\") or label_replace(label_replace(sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__range])) * 16.5 / 1e6, \"model\", \"sonnet-4.5\", \"\", \"\"),\"k\",\"5\",\"\",\"\"))",
           "instant": true,
           "legendFormat": "{{model}}"
         }
@@ -280,7 +280,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "| Model | Input | Output |\n|---|---|---|\n| Claude Haiku 4.5 | 1.10 | 5.50 |\n| Claude Sonnet 4.6 | 3.30 | 16.50 |\n| Claude Sonnet 4.5 | 3.30 | 16.50 |\n\nAmazon Bedrock on-demand, EU (Ireland) geo cross-region profile (`eu.*`), from the AWS Price List API (service `AmazonBedrockFoundationModels`). Prompt caching and batch are priced separately and not included.\n\nCost = tokens x price. It is an estimate from token counters, not the AWS bill.\n\nBy-service panels use token counts from LiteLLM request spans (per calling app) and start when the collector's span token counters began, so their total can be lower than the by-model total."
+        "content": "| Model | Input | Output |\n|---|---|---|\n| Claude Haiku 4.5 | 1.10 | 5.50 |\n| Claude Sonnet 4.6 | 3.30 | 16.50 |\n| Claude Sonnet 4.5 | 3.30 | 16.50 |\n\nAmazon Bedrock on-demand, EU (Ireland) geo cross-region profile (`eu.*`), from the AWS Price List API (service `AmazonBedrockFoundationModels`). Prompt caching and batch are priced separately and not included.\n\nCost = tokens x price. It is an estimate from token counts on LiteLLM's request spans, not the AWS bill. Every panel on this dashboard reads the same counters, so the model and service totals agree."
       }
     },
     {
@@ -296,17 +296,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__rate_interval])) * 1.1 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*haiku-4-5.*\"}[$__rate_interval])) * 5.5) / 1e6",
+          "expr": "(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__rate_interval])) * 1.1 + sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*haiku-4-5.*\"}[$__rate_interval])) * 5.5) / 1e6",
           "legendFormat": "haiku"
         },
         {
           "refId": "B",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__rate_interval])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__rate_interval])) * 16.5) / 1e6",
+          "expr": "(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__rate_interval])) * 3.3 + sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-6.*\"}[$__rate_interval])) * 16.5) / 1e6",
           "legendFormat": "sonnet-4.6"
         },
         {
           "refId": "C",
-          "expr": "(sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"input\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__rate_interval])) * 3.3 + sum(increase(gen_ai_client_token_usage_sum{gen_ai_token_type=\"output\",gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__rate_interval])) * 16.5) / 1e6",
+          "expr": "(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__rate_interval])) * 3.3 + sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~\".*sonnet-4-5.*\"}[$__rate_interval])) * 16.5) / 1e6",
           "legendFormat": "sonnet-4.5"
         }
       ],

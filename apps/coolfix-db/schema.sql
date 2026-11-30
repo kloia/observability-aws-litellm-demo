@@ -58,27 +58,27 @@ CREATE TABLE IF NOT EXISTS error_codes (
 );
 
 INSERT INTO technicians (name, region, skills) VALUES
-  ('Mehmet Kaya',  'Kadıköy',   '{split,multi}'),
-  ('Ayşe Demir',   'Beşiktaş',  '{split,vrf}'),
-  ('Burak Yıldız', 'Çankaya',   '{split,gaz}'),
-  ('Elif Şahin',   'Karşıyaka', '{split,multi,gaz}'),
-  ('Can Aydın',    'Kadıköy',   '{vrf,gaz}'),
-  ('Zeynep Arslan','Beşiktaş',  '{split,gaz}')
+  ('James Carter',  'Camden',    '{split,multi}'),
+  ('Emma Hughes',   'Islington', '{split,vrf}'),
+  ('Oliver Grant',  'Didsbury',  '{split,gas}'),
+  ('Sophie Turner', 'Edgbaston', '{split,multi,gas}'),
+  ('Daniel Moore',  'Camden',    '{vrf,gas}'),
+  ('Grace Bennett', 'Islington', '{split,gas}')
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO error_codes (brand, code, meaning, first_checks) VALUES
-  ('Daikin', 'E5', 'Kompresör motoru aşırı akım veya kilitlenme koruması',
-   'Dış ünite fanı ve kondenser temizliği, gaz basıncı, kompresör sargı direnci'),
-  ('Daikin', 'U4', 'İç ve dış ünite arasında haberleşme hatası',
-   'Haberleşme kablosu ve klemens bağlantıları, kart girişleri'),
-  ('Daikin', 'A3', 'Drenaj seviyesi anormal',
-   'Drenaj pompası, hortum tıkanıklığı, şamandıra anahtarı'),
-  ('LG', 'CH05', 'İç ve dış ünite arasında haberleşme hatası',
-   'Haberleşme kablosu, klemens, dış ünite kartı'),
-  ('LG', 'CH01', 'İç ünite oda sıcaklık sensörü hatası',
-   'Sensör bağlantısı ve direnci, iç ünite kartı'),
-  ('Samsung', 'E101', 'İç ve dış ünite arasında haberleşme hatası',
-   'Haberleşme kablosu, klemens, kart bağlantıları'),
-  ('Mitsubishi', 'E6', 'İç ve dış ünite arasında sinyal alınamıyor',
-   'Bağlantı kablosu, besleme gerilimi, dış ünite kartı')
+  ('Daikin', 'E5', 'Compressor motor overcurrent or lock protection',
+   'Outdoor fan and condenser cleaning, gas pressure, compressor winding resistance'),
+  ('Daikin', 'U4', 'Communication error between the indoor and outdoor unit',
+   'Communication cable and terminal connections, board inputs'),
+  ('Daikin', 'A3', 'Abnormal drain level',
+   'Drain pump, blocked hose, float switch'),
+  ('LG', 'CH05', 'Communication error between the indoor and outdoor unit',
+   'Communication cable, terminals, outdoor unit board'),
+  ('LG', 'CH01', 'Indoor room temperature sensor error',
+   'Sensor connection and resistance, indoor unit board'),
+  ('Samsung', 'E101', 'Communication error between the indoor and outdoor unit',
+   'Communication cable, terminals, board connections'),
+  ('Mitsubishi', 'E6', 'No signal received between the indoor and outdoor unit',
+   'Connection cable, supply voltage, outdoor unit board')
 ON CONFLICT (brand, code) DO NOTHING;

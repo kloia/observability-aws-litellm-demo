@@ -1,4 +1,4 @@
-# AWS-only pipeline: traces to X-Ray (OTLP), metrics to Amazon Managed Prometheus. No Instana.
+# AWS-only pipeline: traces to X-Ray (OTLP), metrics to Amazon Managed Prometheus.
 # Needs CloudWatch Transaction Search (terraform/transaction_search.tf): the X-Ray OTLP endpoint
 # rejects traces otherwise.
 receivers:
@@ -31,26 +31,9 @@ processors:
         value: unknown-llm-client
         action: insert
 
-  # Per-request `trace_id` labels from LiteLLM would create one series per request; keep the
-  # low-cardinality labels only.
-  metricstransform/aggregate:
-    transforms:
-      - include: ^gen_ai\..*
-        match_type: regexp
-        action: update
-        operations:
-          - action: aggregate_labels
-            label_set: [gen_ai.request.model, gen_ai.token.type, gen_ai.operation.name, gen_ai.system]
-            aggregation_type: sum
-
-  filter/gen_ai_only:
-    error_mode: ignore
-    metrics:
-      metric:
-        - 'not IsMatch(name, "^gen_ai\\.")'
-
-  # Names LiteLLM's spans after the calling app and its model group; these rules only fire for LiteLLM
-  # spans. The caller-span rules cover clients that send no traceparent (see litellm/app_identity.py).
+  # Names LiteLLM's request spans after the calling app and the model name apps use; these rules
+  # only fire for LiteLLM spans. Both attributes are LiteLLM's own: the app comes from the request's
+  # `user` field (metadata.user_api_key_end_user_id), the model from litellm.model_group.
   transform/genai_spans:
     error_mode: ignore
     trace_statements:
@@ -61,20 +44,6 @@ processors:
           - set(kind, SPAN_KIND_CLIENT) where name == "litellm_request"
           - set(name, Concat([attributes["metadata.user_api_key_end_user_id"], attributes["litellm.model_group"]], " ")) where name == "litellm_request" and attributes["metadata.user_api_key_end_user_id"] != nil and attributes["metadata.user_api_key_end_user_id"] != "" and attributes["litellm.model_group"] != nil
           - set(name, Concat([attributes["gen_ai.operation.name"], attributes["gen_ai.response.model"]], " ")) where name == "litellm_request" and attributes["gen_ai.operation.name"] != nil and attributes["gen_ai.response.model"] != nil
-          - set(parent_span_id.string, attributes["litellm.parent_span_id"]) where name == "Received Proxy Server Request" and attributes["litellm.parent_span_id"] != nil
-          - set(parent_span_id, SpanID(0x0000000000000000)) where attributes["litellm.caller_service"] != nil
-          - set(name, Concat([attributes["litellm.app_name"], attributes["litellm.model_group"]], " ")) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil and attributes["litellm.model_group"] != nil
-          - set(name, attributes["litellm.app_name"]) where name == "Received Proxy Server Request" and attributes["litellm.app_name"] != nil
-
-  groupbyattrs/app:
-    keys: [litellm.caller_service]
-
-  transform/app_service:
-    error_mode: ignore
-    trace_statements:
-      - context: resource
-        statements:
-          - set(attributes["service.name"], attributes["litellm.caller_service"]) where attributes["litellm.caller_service"] != nil and attributes["litellm.caller_service"] != ""
 
   # The sum connector emits delta sums; Prometheus remote write needs cumulative.
   deltatocumulative: {}
@@ -103,7 +72,7 @@ connectors:
         description: Input tokens per app and model
         source_attribute: gen_ai.usage.input_tokens
         conditions:
-          - 'attributes["gen_ai.usage.input_tokens"] != nil'
+          - 'attributes["gen_ai.usage.input_tokens"] != nil and attributes["metadata.user_api_key_end_user_id"] != nil'
         attributes:
           - key: gen_ai.request.model
           - key: metadata.user_api_key_end_user_id
@@ -111,7 +80,7 @@ connectors:
         description: Output tokens per app and model
         source_attribute: gen_ai.usage.output_tokens
         conditions:
-          - 'attributes["gen_ai.usage.output_tokens"] != nil'
+          - 'attributes["gen_ai.usage.output_tokens"] != nil and attributes["metadata.user_api_key_end_user_id"] != nil'
         attributes:
           - key: gen_ai.request.model
           - key: metadata.user_api_key_end_user_id
@@ -153,7 +122,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, resource, transform/genai_spans, groupbyattrs/app, transform/app_service, batch]
+      processors: [memory_limiter, resource, transform/genai_spans, batch]
       exporters: [otlphttp/xray, spanmetrics, sum/tokens]
     metrics/spans:
       receivers: [spanmetrics]
@@ -162,8 +131,4 @@ service:
     metrics/tokens:
       receivers: [sum/tokens]
       processors: [memory_limiter, deltatocumulative, batch]
-      exporters: [prometheusremotewrite/amp]
-    metrics/genai:
-      receivers: [otlp]
-      processors: [memory_limiter, resource, filter/gen_ai_only, metricstransform/aggregate, batch]
       exporters: [prometheusremotewrite/amp]

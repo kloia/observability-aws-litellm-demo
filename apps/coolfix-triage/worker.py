@@ -17,17 +17,18 @@ MODEL = os.environ.get("LLM_MODEL", "haiku")
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "30"))
 
 SYSTEM = (
-    "Sen CoolFix Servis'in triage asistanısın. Kayıt bilgisine göre arıza kategorisini "
-    "(soğutmuyor, su damlatıyor, gürültü, hata kodu, çalışmıyor, gaz kaçağı şüphesi, diğer) ve aciliyeti "
-    "(düşük, orta, yüksek) belirle. find_available_technician ile bölgeye uygun bir teknisyen bul, "
-    "ardından update_ticket ile kaydı güncelle. Gaz kaçağı şüphesinde 'gaz' becerisi iste, aksi halde 'split'. "
-    "Bölgede uygun teknisyen yoksa technician_id vermeden update_ticket çağır ve appointment_slot olarak 'teknisyen aranıyor' yaz."
+    "You are the triage assistant of CoolFix Service. From the ticket details, decide the fault category "
+    "(not cooling, leaking water, noise, error code, not working, suspected gas leak, other) and the urgency "
+    "(low, medium, high). Use find_available_technician to find a technician for the region, "
+    "then save the result with update_ticket. For a suspected gas leak ask for the 'gas' skill, otherwise 'split'. "
+    "If no technician is available in the region, call update_ticket without technician_id and write "
+    "'looking for a technician' as the appointment_slot."
 )
 
 TOOLS = [
     {"type": "function", "function": {
         "name": "find_available_technician",
-        "description": "Find active technicians in a region with a skill (split, multi, vrf, gaz).",
+        "description": "Find active technicians in a region with a skill (split, multi, vrf, gas).",
         "parameters": {"type": "object", "properties": {
             "region": {"type": "string"}, "skill": {"type": "string"}}, "required": ["region", "skill"]}}},
     {"type": "function", "function": {
@@ -85,7 +86,7 @@ def triage(ticket: dict):
 
     info = {k: ticket[k] for k in ("brand", "model", "symptom", "region", "preferred_time")}
     messages = [{"role": "system", "content": SYSTEM},
-                {"role": "user", "content": f"Kayıt {ticket['id']}: {info}"}]
+                {"role": "user", "content": f"Ticket {ticket['id']}: {info}"}]
     llm.run_tools(client, MODEL, messages, TOOLS,
                   {"find_available_technician": find_available_technician, "update_ticket": update_ticket})
 

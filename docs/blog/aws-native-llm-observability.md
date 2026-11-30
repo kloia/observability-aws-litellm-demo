@@ -91,11 +91,23 @@ All telemetry passes through one OpenTelemetry Collector, configured in [`otel/o
 
 **Traces go to X-Ray, and also become metrics.** The `traces` pipeline exports to the X-Ray OTLP endpoint and to two connectors. The `spanmetrics` connector turns spans into request, error and duration metrics per service and span name. Its dimensions are few on purpose: span names are routes, SQL verbs and button names, never ids or text, so the number of time series stays bounded.
 
-**Per-application token counts.** LiteLLM's own token metric has no label for the calling application. Its request spans do carry the token counts and the application id, so a `sum` connector adds them up per application and model. A `deltatocumulative` processor converts the result, because the connector emits delta values and Prometheus remote write needs cumulative ones. That is what the "cost by service" chart reads.
+**Per-application token counts.** Every LLM request span carries its token counts, the model and the calling application. A `sum` connector adds them up per application and model, and a `deltatocumulative` processor converts the result, because the connector emits deltas and Prometheus remote write needs cumulative values. These counters are the single source for every token and cost panel, so the numbers on the dashboards always agree with each other.
 
-**Keeping cardinality under control.** LiteLLM labels some metrics with a per-request `trace_id`, which would create one time series per request. A `metricstransform` step aggregates those labels away and keeps only model, token type, operation and provider. The `filter` processor lets only `gen_ai.*` metrics through to AMP. Histograms stay histograms, so Grafana can compute percentiles.
+```yaml
+sum/tokens:
+  spans:
+    llm.app.tokens.input:
+      source_attribute: gen_ai.usage.input_tokens
+      conditions:
+        - 'attributes["gen_ai.usage.input_tokens"] != nil and attributes["metadata.user_api_key_end_user_id"] != nil'
+      attributes:
+        - key: gen_ai.request.model
+        - key: metadata.user_api_key_end_user_id
+```
 
-LiteLLM itself is configured in [`litellm/config.yaml`](https://github.com/kloia/observability-aws-litellm-demo/blob/main/litellm/config.yaml). Three model names (`haiku`, `sonnet`, `sonnet-4-5`) hide the Bedrock inference profile ids, so applications never change when a model version does. Each application picks its own: the chatbot uses `haiku`, the technician assistant uses `sonnet`, and the triage worker uses `sonnet-4-5`. That is what makes the per-model and per-application charts below worth looking at. One setting deserves a decision before you publish anything: with `turn_off_message_logging: false`, prompts and responses are exported on spans. In production, set it to `true`.
+**One source for every number.** LiteLLM can also export its own token and duration metrics. This build does not use them: the request span already carries the application, the model and the token counts, and reading everything from one place keeps the model view and the application view consistent. The same spans feed the traces, so a number on a dashboard can always be checked against a trace.
+
+LiteLLM itself is configured in [`litellm/config.yaml`](https://github.com/kloia/observability-aws-litellm-demo/blob/main/litellm/config.yaml). Three model names (`haiku`, `sonnet`, `sonnet-4-5`) hide the Bedrock inference profile ids, so applications never change when a model version does. Each application picks its own: the chatbot uses `haiku`, the technician assistant uses `sonnet`, and the triage worker uses `sonnet-4-5`. That is what makes the per-model and per-application charts below worth looking at. LiteLLM needs no custom code for this. Its OpenTelemetry callback emits the spans and metrics, and each application passes its own name in the standard `user` field of the OpenAI-compatible request, which LiteLLM exports on the span as `metadata.user_api_key_end_user_id`. One setting deserves a decision before you publish anything: with `turn_off_message_logging: false`, prompts and responses are exported on spans. In production, set it to `true`.
 
 # Step 5: Grafana as code
 
@@ -110,13 +122,35 @@ terraform apply
 
 [`terraform/grafana/main.tf`](https://github.com/kloia/observability-aws-litellm-demo/blob/main/terraform/grafana/main.tf) declares:
 
-- **An AMP data source** signed with the workspace role through the AWS credential chain. It sets `timeInterval: 60s` to match the export interval. At Grafana's default of 15 seconds, a `rate()` window holds a single sample and the panel stays empty.
+- **An AMP data source** signed with the workspace role through the AWS credential chain. It sets `timeInterval: 60s` to match the export interval (see "What broke").
 - **A CloudWatch data source** for the trace tables. The workspace does not ship an X-Ray plugin, and installing plugins has no Terraform resource, so traces are read from the `aws/spans` log group with Logs Insights instead of from X-Ray directly.
 - **A folder and one dashboard per file** in `dashboards/`, through `fileset`. Add `dashboards/grafana-mine.json`, run `terraform apply`, and it appears.
 
 Because dashboards are resources, a change made by hand in the Grafana UI shows up as a difference in the next plan.
 
-# Step 6: The dashboards
+# Step 6: Run the app and make some traffic
+
+Open the site through Session Manager port forwarding and browse to `localhost:18080`:
+
+```bash
+aws ssm start-session --target "$(terraform -chdir=terraform output -raw instance_id)" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
+```
+
+Session Manager closes an idle forward after a while. A request to the home page every 45 seconds keeps it open while you work.
+
+![The CoolFix chat in the browser](images/site.png)
+
+Open the chat, click a quick reply and describe a fault until the assistant opens a ticket. All traffic in the demo comes from real browser use, so the numbers in the dashboards correspond to actual clicks and chats. The triage worker picks the ticket up a few seconds later and assigns a technician. Before you move on, check Transaction Search read-only:
+
+```bash
+aws xray get-trace-segment-destination
+```
+
+Expect `"Destination": "CloudWatchLogs"` and `"Status": "ACTIVE"`.
+
+# Step 7: The dashboards
 
 Five dashboards come from [`dashboards/`](https://github.com/kloia/observability-aws-litellm-demo/tree/main/dashboards):
 
@@ -130,7 +164,7 @@ Five dashboards come from [`dashboards/`](https://github.com/kloia/observability
 
 ![Traces dashboard: spans per service, latest spans and slowest LLM calls](images/grafana-traces.png)
 
-The LLM dashboard answers the model questions: tokens, request count and latency per model, taken from the metrics LiteLLM emits.
+The LLM dashboard answers the model questions: tokens, request count and latency per model, taken from the span counters and span metrics the Collector derives.
 
 ![LLM dashboard: tokens by model and by type, p95 and mean latency per model](images/grafana-llm.png)
 
@@ -160,7 +194,7 @@ Read it from the top. The browser waited 1.33 s for the answer. `coolfix-web` ac
 
 Grafana draws this waterfall with the X-Ray data source plugin, which Amazon Managed Grafana does not ship and which has no Terraform resource. Installing it is a workspace setting plus one plugin call, so it is the one step in this build that stays outside the code. The Terraform-only route is the Logs Insights tables above, with the trace id opened in the X-Ray or CloudWatch console.
 
-# Step 7: Putting a price on tokens
+# Step 8: Putting a price on tokens
 
 Token counts alone do not tell a finance team much. The cost dashboard ([`dashboards/grafana-cost.json`](https://github.com/kloia/observability-aws-litellm-demo/blob/main/dashboards/grafana-cost.json)) multiplies token counts by the Bedrock on-demand price for the EU cross-region inference profile, taken from the AWS Price List API (service `AmazonBedrockFoundationModels`, region `eu-west-1`):
 
@@ -170,36 +204,16 @@ Token counts alone do not tell a finance team much. The cost dashboard ([`dashbo
 | Claude Sonnet 4.6 | 3.30 | 16.50 |
 | Claude Sonnet 4.5 | 3.30 | 16.50 |
 
-The prices are written into the PromQL: `increase(...)` over the selected range times the input price plus the same for output, divided by one million. The dashboard has a total, a cost per model, a cost per request, one pie chart by model, one by service, and two time series. Prompt caching and batch inference are priced differently and are not included, so treat the number as an estimate.
+The prices are written into the PromQL: `increase(...)` over the selected range times the input price plus the same for output, divided by one million. One term, for Haiku input and output:
+
+```promql
+(sum(increase(llm_app_tokens_input_total{gen_ai_request_model=~".*haiku.*"}[$__range])) or vector(0)) * 1.1
++ (sum(increase(llm_app_tokens_output_total{gen_ai_request_model=~".*haiku.*"}[$__range])) or vector(0)) * 5.5
+```
+
+The `or vector(0)` keeps a model with no traffic at zero instead of "No data". The dashboard has a total, a cost per model, a cost per request, one pie chart by model, one by service, and two time series. Prompt caching and batch inference are priced differently and are not included, so treat the number as an estimate.
 
 ![Cost dashboard: total, per-model cost, cost per request and pie charts by model and by service](images/grafana-cost.png)
-
-Two practical notes:
-
-- **An empty model must not blank the total.** When one model has no traffic, its query returns nothing and a plain sum becomes "No data". Each term is written as `(sum(...) or vector(0))`, so a model with no requests counts as zero.
-- **By-service totals start late.** The per-application counters exist only from the moment the span counters began, so the service pie can be smaller than the model pie right after a rebuild.
-
-# Step 8: Use it and check it
-
-Open the site through Session Manager port forwarding and browse to `localhost:18080`:
-
-```bash
-aws ssm start-session --target "$(terraform -chdir=terraform output -raw instance_id)" \
-  --document-name AWS-StartPortForwardingSession \
-  --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
-```
-
-Session Manager closes an idle forward after a while. A request to the home page every 45 seconds keeps it open while you work.
-
-![The CoolFix chat in the browser](images/site.png)
-
-All traffic in the demo comes from real browser use. There is no synthetic load, so the numbers in the dashboards correspond to actual clicks and chats. Transaction Search can be checked read-only:
-
-```bash
-aws xray get-trace-segment-destination
-```
-
-Expect `"Destination": "CloudWatchLogs"` and `"Status": "ACTIVE"`.
 
 # Clean up
 
@@ -216,7 +230,7 @@ Destroy the Grafana stack first, because it needs the workspace to exist. The pl
 
 **The rate panels were empty.** Grafana's default minimum interval is 15 seconds, and we export every 60. A `rate()` window then holds one sample and draws nothing. Setting `timeInterval: 60s` on the data source fixed every panel at once.
 
-**One label would have produced one series per request.** LiteLLM tags some metrics with a per-request `trace_id`. We caught it before it reached AMP and aggregated it away in the Collector.
+**Two sources, two totals.** The by-model pie and the by-service pie disagreed by a factor of three, because they read two different sets of counters. The span counters matched the per-call cost LiteLLM records on its own spans, so we moved every panel to them and removed the second source.
 
 **The cost total went blank.** With no Sonnet traffic, the Sonnet term returned nothing and the sum of both models showed "No data" while the Haiku box showed a value. Wrapping each term in `or vector(0)` fixed it.
 
@@ -235,7 +249,6 @@ The lesson from the first three: the failures were quiet. Nothing crashed. Panel
 # Limitations worth knowing
 
 - **Prices are a snapshot.** The numbers come from the AWS Price List API at the time of writing, are hard-coded in the dashboard, and exclude prompt caching and batch inference.
-- **By-service totals have a start date.** They begin when the span counters began, so they can be smaller than the by-model totals.
 - **Prompts can leave the application.** With `turn_off_message_logging: false`, prompt and response text is exported on spans. Set it to `true` for production.
 - **Transaction Search is account-wide.** Agree the change with whoever owns the account, and turn it off before the first apply.
 - **The trace waterfall needs a plugin.** The Terraform-managed trace tables work without one. Grafana's waterfall and service map come from the X-Ray data source plugin, which cannot be installed from Terraform.
@@ -249,16 +262,13 @@ LLM observability does not need a separate product. A gateway that emits OpenTel
 # FAQ
 
 **Do I need to change my applications?**
-Only to send OpenTelemetry. In this demo the applications call LiteLLM with an application name, and the proxy turns it into the application label on spans.
+Only to send OpenTelemetry and to pass their own name in the `user` field of the LLM request. LiteLLM exports that name on the span, and the Collector uses it as the application label.
 
-**Why not use LiteLLM's Prometheus metrics alone?**
-They carry model and token type but no calling application. The span-derived counters add that label.
+**Why derive the counters from spans?**
+The span already names the application, the model and the token counts, so one source answers every question, and each number can be traced back to a request.
 
 **Why does AMP store token counts as cumulative sums?**
 Prometheus remote write needs cumulative values. The sum connector emits deltas, so a `deltatocumulative` processor converts them.
-
-**Why two Terraform stacks?**
-The Grafana provider needs a workspace address and a token when it starts. They only exist after the first stack is applied.
 
 **Can I use another Grafana?**
 Yes. The data sources use SigV4, so any Grafana that can assume an IAM role works. This build uses Amazon Managed Grafana because it needs no servers.

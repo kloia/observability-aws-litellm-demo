@@ -14,13 +14,8 @@ services:
       OTEL_EXPORTER: otlp_http
       OTEL_ENDPOINT: http://otel-collector:4318
       OTEL_SERVICE_NAME: litellm-proxy
-      LITELLM_OTEL_INTEGRATION_ENABLE_METRICS: "true"
-      # Default is every 5 s with cumulative histograms: ~617k points in 3 h, enough to
-      # run the Instana agent out of heap. One minute is plenty for a dashboard.
-      OTEL_METRIC_EXPORT_INTERVAL: "60000"
     volumes:
       - ./litellm/config.yaml:/app/config.yaml:ro
-      - ./litellm/app_identity.py:/app/app_identity.py:ro
     ports:
       - "127.0.0.1:4000:4000"
     depends_on:
@@ -47,23 +42,18 @@ services:
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.165.0
-    # otel-collector-aws.yaml (default) or otel-collector-instana.yaml; set COLLECTOR_CONFIG in .env.
-    command: ["--config=/etc/otelcol/${COLLECTOR_CONFIG:-otel-collector-aws.yaml}"]
+    command: ["--config=/etc/otelcol/otel-collector-aws.yaml"]
     # A fresh named volume is root-owned and the image runs as uid 10001, so the
     # disk queue fails with "permission denied" and the container restart-loops.
     user: "0:0"
     environment:
       DEPLOY_ENV: ${DEPLOY_ENV}
       DEPLOY_REGION: ${AWS_REGION}
-      INSTANA_OTLP_ENDPOINT: ${INSTANA_OTLP_ENDPOINT:-}
-      INSTANA_AGENT_KEY: ${INSTANA_AGENT_KEY:-}
-      HOST_IP: ${HOST_IP:-}
       AMP_REMOTE_WRITE_URL: ${AMP_REMOTE_WRITE_URL}
     volumes:
       - ./otel:/etc/otelcol:ro
       - otel-queue:/var/lib/otelcol/queue
-    # The host's Instana agent listens on 4317/4318 (host network), so the
-    # collector's host-side debug ports are shifted. Containers still use otel-collector:4317.
+    # Host-side ports are for debugging from the server only. Containers use otel-collector:4317.
     ports:
       - "127.0.0.1:14317:4317"
       - "127.0.0.1:14318:4318"
