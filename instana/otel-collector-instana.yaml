@@ -1,0 +1,198 @@
+# Same pipelines as otel-collector-aws.yaml, plus a copy of the traces to IBM Instana.
+# Needs INSTANA_OTLP_ENDPOINT and INSTANA_AGENT_KEY in the collector's environment.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  # upsert: the collector's value wins, so every signal carries one environment name.
+  resource:
+    attributes:
+      - key: environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      - key: deployment.environment
+        value: ${env:DEPLOY_ENV}
+        action: upsert
+      - key: deployment.region
+        value: ${env:DEPLOY_REGION}
+        action: upsert
+      - key: service.name
+        value: unknown-llm-client
+        action: insert
+
+  # Instana's Gen AI page lists a service only when its resource carries INSTANA_PLUGIN=genai.
+  resource/genai:
+    attributes:
+      - key: INSTANA_PLUGIN
+        value: genai
+        action: upsert
+
+  # Instana's Gen AI summary reads gen_ai.* metrics. Keep only those, copy LiteLLM's
+  # gen_ai.system / request.model to the provider / response.model names Instana groups by,
+  # and drop the per-request labels that would create one series per request.
+  filter/gen_ai_only:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'not IsMatch(name, "^gen_ai\\.")'
+
+  transform/genai_metrics:
+    error_mode: ignore
+    metric_statements:
+      - context: datapoint
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.response.model"] == nil
+
+  metricstransform/genai:
+    transforms:
+      - include: ^gen_ai\..*
+        match_type: regexp
+        action: update
+        operations:
+          - action: aggregate_labels
+            label_set: [gen_ai.provider.name, gen_ai.response.model, gen_ai.token.type, gen_ai.operation.name]
+            aggregation_type: sum
+
+  # Instana counted each 60 s cumulative export as new usage, so send per-interval deltas.
+  cumulativetodelta/genai: {}
+
+  # Names LiteLLM's request spans after the calling app and the model name apps use; these rules
+  # only fire for LiteLLM spans. Both attributes are LiteLLM's own: the app comes from the request's
+  # `user` field (metadata.user_api_key_end_user_id), the model from litellm.model_group.
+  transform/genai_spans:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["gen_ai.provider.name"], attributes["gen_ai.system"]) where attributes["gen_ai.provider.name"] == nil and attributes["gen_ai.system"] != nil
+          - set(attributes["gen_ai.response.model"], attributes["gen_ai.request.model"]) where attributes["gen_ai.response.model"] == nil and attributes["gen_ai.request.model"] != nil
+          - set(kind, SPAN_KIND_CLIENT) where name == "litellm_request"
+          - set(name, Concat([attributes["metadata.user_api_key_end_user_id"], attributes["litellm.model_group"]], " ")) where name == "litellm_request" and attributes["metadata.user_api_key_end_user_id"] != nil and attributes["metadata.user_api_key_end_user_id"] != "" and attributes["litellm.model_group"] != nil
+          - set(name, Concat([attributes["gen_ai.operation.name"], attributes["gen_ai.response.model"]], " ")) where name == "litellm_request" and attributes["gen_ai.operation.name"] != nil and attributes["gen_ai.response.model"] != nil
+
+  # Instana's tool metrics count spans tagged traceloop.span.kind=tool. The apps wrap each tool
+  # call in a "tool <name>" span, so tag those here; the Instana pipeline only.
+  transform/tool_spans:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(attributes["traceloop.span.kind"], "tool") where IsMatch(name, "^tool ")
+          - set(attributes["traceloop.entity.name"], attributes["tool.name"]) where IsMatch(name, "^tool ") and attributes["tool.name"] != nil
+
+  # The sum connector emits delta sums; Prometheus remote write needs cumulative.
+  deltatocumulative: {}
+
+  batch: {}
+
+connectors:
+  # Request, error and duration metrics per service and span, derived from the traces. LiteLLM's own
+  # metrics carry no app label, so per-app panels come from here. Dimensions stay few on purpose:
+  # span names are bounded (routes, SQL verbs, tool names, button names), never ids or text.
+  spanmetrics:
+    histogram:
+      explicit:
+        buckets: [50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s, 30s]
+    dimensions:
+      - name: gen_ai.request.model
+      - name: db.system
+      - name: ui.element
+    metrics_flush_interval: 60s
+
+  # Sums the token counts LiteLLM puts on its request spans, per calling app and model. LiteLLM's
+  # own token metric has no app label; this is what the cost-by-service pie reads.
+  sum/tokens:
+    spans:
+      llm.app.tokens.input:
+        description: Input tokens per app and model
+        source_attribute: gen_ai.usage.input_tokens
+        conditions:
+          - 'attributes["gen_ai.usage.input_tokens"] != nil and attributes["metadata.user_api_key_end_user_id"] != nil'
+        attributes:
+          - key: gen_ai.request.model
+          - key: metadata.user_api_key_end_user_id
+      llm.app.tokens.output:
+        description: Output tokens per app and model
+        source_attribute: gen_ai.usage.output_tokens
+        conditions:
+          - 'attributes["gen_ai.usage.output_tokens"] != nil and attributes["metadata.user_api_key_end_user_id"] != nil'
+        attributes:
+          - key: gen_ai.request.model
+          - key: metadata.user_api_key_end_user_id
+
+extensions:
+  # Signs the remote-write and OTLP calls with the instance role (IMDS); no keys in the config.
+  sigv4auth/aps:
+    region: ${env:DEPLOY_REGION}
+    service: aps
+  sigv4auth/xray:
+    region: ${env:DEPLOY_REGION}
+    service: xray
+
+exporters:
+  otlp_grpc/instana:
+    endpoint: ${env:INSTANA_OTLP_ENDPOINT}
+    headers:
+      x-instana-key: ${env:INSTANA_AGENT_KEY}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+
+  otlphttp/xray:
+    traces_endpoint: https://xray.${env:DEPLOY_REGION}.amazonaws.com/v1/traces
+    auth:
+      authenticator: sigv4auth/xray
+
+  # Histograms stay histograms (_bucket/_sum/_count) so Grafana can draw percentiles.
+  prometheusremotewrite/amp:
+    endpoint: ${env:AMP_REMOTE_WRITE_URL}
+    auth:
+      authenticator: sigv4auth/aps
+    resource_to_telemetry_conversion:
+      enabled: false
+    target_info:
+      enabled: false
+    external_labels:
+      environment: ${env:DEPLOY_ENV}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 10m
+
+service:
+  extensions: [sigv4auth/aps, sigv4auth/xray]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, transform/genai_spans, batch]
+      exporters: [otlphttp/xray, spanmetrics, sum/tokens]
+    traces/instana:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, resource/genai, transform/genai_spans, transform/tool_spans, batch]
+      exporters: [otlp_grpc/instana]
+    metrics/spans:
+      receivers: [spanmetrics]
+      processors: [memory_limiter, batch]
+      exporters: [prometheusremotewrite/amp]
+    metrics/tokens:
+      receivers: [sum/tokens]
+      processors: [memory_limiter, deltatocumulative, batch]
+      exporters: [prometheusremotewrite/amp]
+    metrics/genai:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, resource/genai, filter/gen_ai_only, transform/genai_metrics, metricstransform/genai, cumulativetodelta/genai, batch]
+      exporters: [otlp_grpc/instana]

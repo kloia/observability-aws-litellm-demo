@@ -1,0 +1,13 @@
+# Overlay: run with `docker compose -f docker-compose.yml -f instana/docker-compose.instana.yaml up -d`.
+services:
+  otel-collector:
+    command: ["--config=/etc/otelcol-instana/otel-collector-instana.yaml"]
+    environment:
+      INSTANA_OTLP_ENDPOINT: ${INSTANA_OTLP_ENDPOINT}
+      INSTANA_AGENT_KEY: ${INSTANA_AGENT_KEY}
+    volumes:
+      - ./instana:/etc/otelcol-instana:ro
+  litellm:
+    environment:
+      LITELLM_OTEL_INTEGRATION_ENABLE_METRICS: "true"
+      OTEL_METRIC_EXPORT_INTERVAL: "60000"

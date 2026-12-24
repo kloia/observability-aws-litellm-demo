@@ -1,0 +1,24 @@
+<mxGraphModel adaptiveColors="auto"><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="t" value="Two Instana pipelines in one Collector" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="10" width="800" height="30" as="geometry"/></mxCell>
+<mxCell id="l1" value="traces/instana" style="text;html=1;fontStyle=1;fontSize=14;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="55" width="200" height="25" as="geometry"/></mxCell>
+<mxCell id="a0" value="OTLP receiver&lt;br&gt;spans" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="20" y="90" width="150" height="80" as="geometry"/></mxCell>
+<mxCell id="a1" value="resource/genai&lt;br&gt;INSTANA_PLUGIN=genai" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="215" y="90" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="a2" value="transform/genai_spans&lt;br&gt;span name = app + model" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="430" y="90" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="a3" value="transform/tool_spans&lt;br&gt;traceloop.span.kind=tool" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="645" y="90" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="a4" value="Instana&lt;br&gt;Traces, Tool metrics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1"><mxGeometry x="860" y="90" width="150" height="80" as="geometry"/></mxCell>
+<mxCell id="l2" value="metrics/genai" style="text;html=1;fontStyle=1;fontSize=14;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="215" width="200" height="25" as="geometry"/></mxCell>
+<mxCell id="b0" value="OTLP receiver&lt;br&gt;LiteLLM metrics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1"><mxGeometry x="20" y="250" width="150" height="80" as="geometry"/></mxCell>
+<mxCell id="b1" value="filter/gen_ai_only&lt;br&gt;keep gen_ai.* only" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="215" y="250" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="b2" value="transform + metricstransform&lt;br&gt;provider and model names,&lt;br&gt;drop per-request labels" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="430" y="250" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="b3" value="cumulativetodelta&lt;br&gt;per-interval usage" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1"><mxGeometry x="645" y="250" width="170" height="80" as="geometry"/></mxCell>
+<mxCell id="b4" value="Instana&lt;br&gt;Summary, cost, tokens" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1"><mxGeometry x="860" y="250" width="150" height="80" as="geometry"/></mxCell>
+<mxCell id="n" value="The Summary page needs both pipelines: traces alone leave it empty." style="text;html=1;fontSize=12;fontStyle=2;align=left;" vertex="1" parent="1"><mxGeometry x="20" y="355" width="700" height="25" as="geometry"/></mxCell>
+<mxCell id="x1" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="a0" target="a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="x2" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="a1" target="a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="x3" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="a2" target="a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="x4" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="a3" target="a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="y1" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="b0" target="b1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="y2" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="b1" target="b2"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="y3" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="b2" target="b3"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="y4" style="endArrow=classic;html=1;strokeWidth=2;" edge="1" parent="1" source="b3" target="b4"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel>

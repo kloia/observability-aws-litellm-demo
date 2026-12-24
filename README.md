@@ -63,9 +63,11 @@ and a token that exist only after the first one is applied.
 | `terraform/grafana/` | Data sources, folder and dashboards from `dashboards/grafana-*.json` |
 | `otel/otel-collector-aws.yaml` | Collector pipelines |
 | `litellm/config.yaml` | Models behind the gateway |
+| `instana/` | Optional: Collector config and Compose overlay that also send traces and `gen_ai.*` metrics to IBM Instana (see `docs/blog/instana/`) |
 
 ## Notes
 
+- Instana: `docker compose -f docker-compose.yml -f instana/docker-compose.instana.yaml up -d` with `INSTANA_OTLP_ENDPOINT` and `INSTANA_AGENT_KEY` set. Its Gen AI Summary needs both traces and metrics.
 - AMP data source needs `timeInterval: 60s`, otherwise rate panels stay empty.
 - The trace tables query the `aws/spans` log group through the CloudWatch data source; there is no service map.
 - Frontend OTel bundle is built in the `coolfix-web` Docker image (versions pinned in
